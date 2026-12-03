@@ -108,7 +108,15 @@ main{flex:1;display:flex;justify-content:center;min-height:0}
 #newCard{width:min(320px,calc(100vw - 24px));gap:8px}
 #linkCard{width:min(400px,calc(100vw - 24px))}
 /* Support the book: Maya's green triangle, pointing up; on hover it turns to point right, a play button */
-.support{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:1}
+.bonus{position:absolute;left:calc(50% - 16px);top:50%;transform:translateY(-50%);display:flex;align-items:center}
+.support{opacity:1}
+/* book bonuses: half-size triangles beside the big one; upright is off, pointing right (play) is on */
+.minis{display:flex;align-items:center}
+.mini{border:0;background:none;width:22px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.mini:hover{background:var(--band)}
+.mini .tri{opacity:.55}
+.bonus.ready .mini .tri{transition:transform .28s cubic-bezier(.3,.7,.2,1),opacity .2s}
+.mini[aria-checked="true"] .tri{transform:rotate(90deg);opacity:1}
 .support .tri{transition:transform .28s cubic-bezier(.3,.7,.2,1)}
 .support:hover .tri,.support[aria-expanded="true"] .tri,.support:focus-visible .tri{transform:rotate(90deg)}
 #bookCard{width:min(340px,calc(100vw - 24px));gap:10px}
@@ -234,7 +242,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:0}
 
 @media (max-width:520px){
-  .support{position:static;transform:none}
+  .bonus{position:static;transform:none}
   header{padding:10px 12px;gap:10px}
   .brand .bn{display:none}
   .count{display:none}
@@ -251,7 +259,10 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
     <svg width="11" height="11" viewBox="0 0 11 11"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ed3982"/><stop offset="1" stop-color="#ffcf34"/></linearGradient></defs><rect width="11" height="11" fill="url(#gm)"/></svg>
   </span><span class="bn">LYT Writer</span></div>
   <span class="count num" id="count" aria-live="off">0 words</span>
+  <div class="bonus">
   <button id="bookBtn" class="icon support" aria-label="Support the book" aria-expanded="false" aria-haspopup="dialog"><svg class="tri" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#03ae4b"/><stop offset="1" stop-color="#7cd2f6"/></linearGradient></defs><path d="M9 2.2 16.4 15.4H1.6Z" fill="url(#gg)" stroke="url(#gg)" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <div class="minis" role="group" aria-label="Book bonuses"><button class="mini" data-set="pulse" role="switch" aria-checked="false" aria-label="Reward pulse"><svg class="tri" width="10" height="10" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.2 16.4 15.4H1.6Z" fill="url(#gg)" stroke="url(#gg)" stroke-width="1.6" stroke-linejoin="round"/></svg></button></div>
+  </div>
   <div class="tools">
     <button id="newBtn" class="icon" aria-label="New page" aria-expanded="false" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
     <div class="clip" id="clipGroup">
@@ -749,7 +760,7 @@ function renderLookPane(){
   }
   range('Text size',15,28,S.size,'px',function(v){ S.size=v; save('size',v); applyLook(); });
   range('Line length',480,960,S.measure,'px',function(v){ S.measure=v; save('measure',v); applyLook(); });
-  p.appendChild(sw('Reward pulse','A soft glow every 25 words. A book bonus, on for now to try.',S.pulse,function(v){ S.pulse=v; save('pulse',v); if(v) rewardPulse(); }));
+  p.appendChild(sw('Reward pulse','A soft glow every 25 words. A book bonus, on for now to try.',S.pulse,function(v){ setBonus('pulse',v); }));
   p.appendChild(sw('Hide the top bar while I write','Move the mouse to bring it back.',S.focus,function(v){ S.focus=v; save('focus',v); }));
 }
 function ago(t){
@@ -822,7 +833,7 @@ function wireErase(){
     S.dests=defaults(); S.main=S.dests[0].id; S.recent=[]; S.told=false; S.opened=false;
     S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
     S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.silent=true; S.clear=true; S.legacy=false;
-    applyLook(); renderClipBtn(); closeCards();
+    applyLook(); renderClipBtn(); syncMinis(); closeCards();
     toast('Erased. Nothing from LYT Writer is left in this browser.','Undo',function(){ undoErase(snap); },8000);
   });
 }
@@ -863,7 +874,7 @@ function cleanSettings(o){
     focus:bool(o.focus,S.focus), pulse:bool(o.pulse,S.pulse), silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
 }
 var SET_KEYS=['dests','main','theme','font','size','measure','focus','pulse','silent','clear','legacy'];
-function applySettings(n){ SET_KEYS.forEach(function(k){ S[k]=n[k]; save(k,n[k]); }); applyLook(); renderClipBtn(); }
+function applySettings(n){ SET_KEYS.forEach(function(k){ S[k]=n[k]; save(k,n[k]); }); applyLook(); renderClipBtn(); syncMinis(); }
 function copySettingsLink(){
   encodeSettings(settingsObj()).then(function(code){
     var url=location.origin+location.pathname+'#settings='+code;
@@ -964,6 +975,24 @@ $('bookBtn').addEventListener('click',function(){
   c.style.right='auto'; c.style.left=Math.max(12,Math.min(window.innerWidth-w-12,r.left+r.width/2-w/2))+'px';
 });
 
+
+/* ---------- book bonus switches: the small triangles beside Support the book ---------- */
+var BONUS={pulse:{name:'Reward pulse',on:function(){ rewardPulse(); }}};
+function syncMinis(){
+  Array.prototype.forEach.call(document.querySelectorAll('.mini'),function(b){ b.setAttribute('aria-checked',S[b.dataset.set]?'true':'false'); });
+}
+function setBonus(k,v){
+  S[k]=v; save(k,v); syncMinis();
+  if(openCard===$('setCard')) renderLookPane();
+  if(v&&BONUS[k].on) BONUS[k].on();
+}
+Array.prototype.forEach.call(document.querySelectorAll('.mini'),function(b){
+  b.addEventListener('click',function(){
+    var k=b.dataset.set, v=!S[k]; setBonus(k,v);
+    toast(BONUS[k].name+(v?' on.':' off.'),null,null,1800);
+  });
+});
+
 /* ---------- toast ---------- */
 var toastT=null;
 function toast(msg,act,fn,ms){
@@ -974,7 +1003,8 @@ function toast(msg,act,fn,ms){
 
 /* ---------- start ---------- */
 window.LYTW={S:S, build:build, urlFor:obsidianUrlFor, clip:clip, encode:function(){ return encodeSettings(settingsObj()); }};
-applyLook(); updCount(); renderClipBtn(); checkSettingsLink();
+applyLook(); updCount(); renderClipBtn(); syncMinis(); checkSettingsLink();
+requestAnimationFrame(function(){ requestAnimationFrame(function(){ document.querySelector('.bonus').classList.add('ready'); }); });
 window.addEventListener('resize',applyLook);
 ed.focus(); ed.setSelectionRange(ed.value.length,ed.value.length);
 })();
