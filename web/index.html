@@ -332,12 +332,15 @@ var BEHAVIORS=[
 ];
 
 function uid(){ return Math.random().toString(36).slice(2,9); }
+/* Nick's own four destinations (Dec 3) are everyone's starting point. Vault left blank: Obsidian's last-open vault. */
+var DEFAULT_PRIMARY=2;
 function defaults(){
+  var lyt='up:\nrelated:\ncreated: "{{date}}"\ncollections:';
   return [
-    {id:uid(), label:'Inbox', vault:'', behavior:'create', folder:'+', name:'{{date}} Freewrite',
-     props:'up:\nrelated:\ncreated: "{{date}}"\ncollections:', content:'{{text}}'},
-    {id:uid(), label:'Daily note', vault:'', behavior:'append-daily', folder:'', name:'',
-     props:'', content:'\n\n## Freewrite {{time}}\n{{text}}'}
+    {id:uid(), label:'+', vault:'', behavior:'create', folder:'+', name:'{{date}} Freewrite', props:lyt, content:'{{text}}'},
+    {id:uid(), label:'Calendar/Days', vault:'', behavior:'create', folder:'Calendar/Days', name:'{{date}} Freewrite', props:lyt, content:'{{text}}'},
+    {id:uid(), label:'Daily note (prepend)', vault:'', behavior:'prepend-daily', folder:'', name:'', props:'', content:'## Freewrite {{time}}\n{{text}}'},
+    {id:uid(), label:'Daily note (append)', vault:'', behavior:'append-daily', folder:'', name:'', props:'', content:'\n\n## Freewrite {{time}}\n{{text}}'}
   ];
 }
 
@@ -350,7 +353,7 @@ var S={
   measure: load('measure',680),
   focus: load('focus',true),
   pulse: load('pulse',true),
-  silent: load('silent',true),
+  silent: load('silent',false),
   clear: load('clear',true),
   legacy: load('legacy',false),
   recent: load('recent',[]),
@@ -360,7 +363,7 @@ var S={
 if(!S.dests.length) S.dests=defaults();
 /* Dec 3: the old default name carried the time; files are named by date only */
 S.dests.forEach(function(d){ if(d.name==='{{date}} {{time}} Freewrite'){ d.name='{{date}} Freewrite'; save('dests',S.dests); } });
-if(!S.main || !S.dests.some(function(d){return d.id===S.main;})) S.main=S.dests[0].id;
+if(!S.main || !S.dests.some(function(d){return d.id===S.main;})) S.main=(S.dests[DEFAULT_PRIMARY]||S.dests[0]).id;
 if(!S.theme) S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
 function persist(){ save('dests',S.dests); save('main',S.main); }
 
@@ -874,9 +877,9 @@ function wireErase(){
   armButton($('eraseAll'),'Click again to erase your page, Recent and settings',function(){
     var snap=eraseKeys(function(){ return true; });
     ed.value=''; updCount(); dirtySinceClip=false;
-    S.dests=defaults(); S.main=S.dests[0].id; S.recent=[]; S.told=false; S.opened=false;
+    S.dests=defaults(); S.main=S.dests[DEFAULT_PRIMARY].id; S.recent=[]; S.told=false; S.opened=false;
     S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
-    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.silent=true; S.clear=true; S.legacy=false;
+    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.silent=false; S.clear=true; S.legacy=false;
     applyLook(); renderClipBtn(); syncMinis(); closeCards();
     toast('Erased. Nothing from LYT Writer is left in this browser.','Undo',function(){ undoErase(snap); },8000);
   });
