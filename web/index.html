@@ -84,7 +84,7 @@ body.typing header:focus-within{opacity:1}
 /* Clip: one button that does the thing, plus a chevron for the other destinations */
 .clip{display:flex;align-items:stretch;margin:0 4px}
 .clip button{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;height:34px}
-#clipBtn{border-radius:8px 0 0 8px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;max-width:44vw}
+#clipBtn{border-radius:8px 0 0 8px;padding:0 12px;display:inline-flex;align-items:center;gap:5px;max-width:44vw}
 #clipBtn .dn{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #clipMore{border-radius:0 8px 8px 0;padding:0 7px;border-left:1px solid color-mix(in srgb,var(--accent-ink) 35%,var(--accent));display:inline-flex;align-items:center}
 .clip.one #clipBtn{border-radius:8px}
@@ -255,7 +255,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
   <div class="tools">
     <button id="newBtn" class="icon" aria-label="New page" aria-expanded="false" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
     <div class="clip" id="clipGroup">
-      <button id="clipBtn" aria-keyshortcuts="Meta+Enter Control+Enter"><span>Clip</span><span class="dn" id="clipDest"></span></button>
+      <button id="clipBtn" aria-keyshortcuts="Meta+Enter Control+Enter"><span>Clip to</span><span class="dn" id="clipDest"></span></button>
       <button id="clipMore" aria-label="Clip somewhere else" aria-expanded="false" aria-haspopup="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
     <button id="setBtn" class="icon" aria-label="Settings" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -543,7 +543,7 @@ function mainDest(){ return destById(S.main); }
 
 /* ---------- header clip button ---------- */
 function renderClipBtn(){
-  $('clipDest').textContent=S.dests.length>1?'· '+mainDest().label:'';
+  $('clipDest').textContent=mainDest().label;
   $('clipGroup').classList.toggle('one',S.dests.length<2);
   $('clipBtn').setAttribute('aria-label','Clip to '+mainDest().label);
 }
