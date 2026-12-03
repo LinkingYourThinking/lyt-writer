@@ -781,7 +781,7 @@ function renderClipPane(){
   g.appendChild(sw('Don’t open the note','Obsidian saves it without opening it.',S.silent,function(v){ S.silent=v; save('silent',v); }));
   p.appendChild(g);
   var sl=document.createElement('div'); sl.className='sec field';
-  sl.innerHTML='<span class="eyebrow">Settings link</span><p class="hint">One link that carries these destinations and your look, not your writing. Bookmark it or keep it in a note, so that whenever you open up LYT Writer, you can easily paste in your settings (your export settings, obsidian vault name, your themes, and the rest of your LYTWriter settings).</p>';
+  sl.innerHTML='<span class="eyebrow">Settings link</span><p class="hint">One link that carries these destinations and your look, not your writing. Bookmark it or keep it in a note, so that whenever you open up LYT Writer, you can easily paste in your settings (your export settings, obsidian vault name, your themes, and the rest of your LYT Writer settings).</p>';
   var cb=document.createElement('button'); cb.className='linkbtn'; cb.style.cssText='align-self:flex-start;margin-left:-8px'; cb.textContent='Copy settings link';
   cb.addEventListener('click',copySettingsLink); sl.appendChild(cb);
   var pr=document.createElement('div'); pr.className='row'; pr.style.gap='6px';
