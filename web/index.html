@@ -119,13 +119,22 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 
 /* destination menu (the chevron) */
 #destMenu{width:min(300px,calc(100vw - 24px));gap:2px;padding:10px}
-.drow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;border-radius:8px;padding:7px 96px 7px 8px;text-align:left;width:100%}
+.drow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;border-radius:8px;padding:7px 96px 7px 24px;text-align:left;width:100%}
 .drow:hover{background:var(--band)}
 .drow .dtop{display:flex;align-items:baseline;gap:8px}
 .drow .dname{font-weight:700;color:var(--title)}
 .drow .dwhere{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .drow .main{font-size:11px;color:var(--muted)}
 .mrow{position:relative}
+.sortlist{display:flex;flex-direction:column;gap:2px}
+#paneClip .sortlist{gap:12px}
+.grip{color:var(--muted);opacity:0;flex:none;transition:opacity .12s}
+.mrow .grip{position:absolute;left:4px;top:50%;transform:translateY(-50%);pointer-events:none}
+.mrow:hover .grip,.dest > .dh:hover .grip{opacity:.7}
+.dest > .dh .grip{margin-left:4px}
+.mrow,.dest > .dh{touch-action:none}
+.dragging{opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px;background:var(--bg);position:relative;z-index:2}
+body.sorting,body.sorting *{cursor:grabbing!important;user-select:none}
 .mrow .pin{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px 8px;font-size:12px;color:var(--muted);white-space:nowrap;visibility:hidden;border-radius:8px}
 .mrow:hover .pin,.mrow .pin:focus-visible{visibility:visible}
 .mrow .pin:hover{background:var(--bg);color:var(--ink)}
@@ -524,19 +533,58 @@ document.addEventListener('keydown',function(e){
   if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){ e.preventDefault(); clip(mainDest()); }
 });
 
+/* drag to reorder: the row moves with the pointer; a drag never counts as a click */
+function sortable(list,rowSel,handleSel,onOrder){
+  list.addEventListener('pointerdown',function(e){
+    if(e.button!==0) return;
+    var row=e.target.closest(rowSel); if(!row||!list.contains(row)) return;
+    if(handleSel&&!e.target.closest(handleSel)) return;
+    if(e.target.closest('.pin,input,textarea,select,.danger,.linkbtn')) return;
+    var y0=e.clientY, dragging=false, moved=false;
+    function move(ev){
+      if(!dragging){ if(Math.abs(ev.clientY-y0)<6) return; dragging=true; row.classList.add('dragging'); document.body.classList.add('sorting'); }
+      ev.preventDefault();
+      var rows=[].slice.call(list.querySelectorAll(rowSel));
+      for(var i=0;i<rows.length;i++){
+        var r=rows[i]; if(r===row) continue; var b=r.getBoundingClientRect();
+        if(ev.clientY>b.top&&ev.clientY<b.bottom){
+          var target=ev.clientY>b.top+b.height/2?r.nextSibling:r;
+          if(target!==row&&target!==row.nextSibling){ list.insertBefore(row,target); moved=true; }
+          break;
+        }
+      }
+    }
+    function up(){
+      document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up);
+      if(!dragging) return;
+      row.classList.remove('dragging'); document.body.classList.remove('sorting');
+      var eat=function(ev){ ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener('click',eat,true); setTimeout(function(){ document.removeEventListener('click',eat,true); },0);
+      if(moved) onOrder([].slice.call(list.querySelectorAll(rowSel)).map(function(r){ return r.dataset.id; }));
+    }
+    document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
+  });
+}
+function reorderDests(ids){
+  S.dests.sort(function(a,b){ return ids.indexOf(a.id)-ids.indexOf(b.id); });
+  persist(); renderClipBtn();
+}
+
 /* the chevron: every destination, one click clips there */
 function renderDestMenu(){
-  var m=$('destMenu'); m.innerHTML='<div class="eyebrow" style="padding:2px 8px 4px">Clip to</div>';
+  var m=$('destMenu'); m.innerHTML='<div class="eyebrow" style="padding:2px 8px 4px 24px">Clip to</div>';
+  var list=document.createElement('div'); list.className='sortlist'; m.appendChild(list);
   S.dests.forEach(function(d){
-    var r=document.createElement('div'); r.className='mrow';
-    r.innerHTML='<button class="drow" role="menuitem"><span class="dtop"><span class="dname">'+esc(d.label)+'</span>'+
+    var r=document.createElement('div'); r.className='mrow'; r.dataset.id=d.id;
+    r.innerHTML='<svg class="grip" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></svg><button class="drow" role="menuitem"><span class="dtop"><span class="dname">'+esc(d.label)+'</span>'+
       (d.id===S.main?'<span class="main">Main</span>':'')+'</span><span class="dwhere">'+esc(whereText(d))+'</span></button>'+
       (d.id===S.main?'':'<button class="pin" aria-label="Make '+esc(d.label)+' the main button">Make main</button>');
     r.querySelector('.drow').addEventListener('click',function(){ clip(d); });
     var p=r.querySelector('.pin'); if(p) p.addEventListener('click',function(){ S.main=d.id; persist(); renderAll(); showCard($('destMenu'),$('clipMore')); });
-    m.appendChild(r);
+    list.appendChild(r);
   });
-  var lb=document.createElement('button'); lb.className='linkbtn'; lb.textContent='Edit destinations';
+  sortable(list,'.mrow',null,reorderDests);
+  var lb=document.createElement('button'); lb.className='linkbtn'; lb.textContent='Edit destinations'; lb.style.marginLeft='16px';
   lb.addEventListener('click',function(){ openSettings('clip'); }); m.appendChild(lb);
 }
 $('clipMore').addEventListener('click',function(){
@@ -581,10 +629,11 @@ function renderClipPane(){
   var intro=document.createElement('p'); intro.className='hint';
   intro.innerHTML='Where your page goes. The main one is the Clip button; the chevron beside it lists the rest. Use <span class="mono">{{date}}</span>, <span class="mono">{{time}}</span>, <span class="mono">{{title}}</span> (your first line), <span class="mono">{{words}}</span> and <span class="mono">{{text}}</span> in any field.';
   p.appendChild(intro);
+  var dl=document.createElement('div'); dl.className='sortlist'; p.appendChild(dl);
   S.dests.forEach(function(d){
-    var box=document.createElement('div'); box.className='dest'+(openDest[d.id]?' open':'');
+    var box=document.createElement('div'); box.className='dest'+(openDest[d.id]?' open':''); box.dataset.id=d.id;
     var isDaily=d.behavior.indexOf('daily')>-1, isNew=d.behavior==='create';
-    box.innerHTML='<button class="dh">'+CHEV_R+'<span class="dname">'+esc(d.label)+'</span><span class="dwhere">'+esc(whereText(d))+'</span></button>'+
+    box.innerHTML='<button class="dh">'+CHEV_R+'<span class="dname">'+esc(d.label)+'</span><span class="dwhere">'+esc(whereText(d))+'</span><svg class="grip" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></svg></button>'+
       '<div class="db">'+
       '<div class="field"><label>Name</label><input data-k="label" value="'+esc(d.label)+'"></div>'+
       '<div class="field"><label>Add it as</label><select data-k="behavior">'+BEHAVIORS.map(function(b){ return '<option value="'+b[0]+'"'+(b[0]===d.behavior?' selected':'')+'>'+b[1]+'</option>'; }).join('')+'</select></div>'+
@@ -620,8 +669,9 @@ function renderClipPane(){
       if(S.main===gone.id) S.main=S.dests[0].id; persist(); renderAll();
       toast('Deleted '+gone.label+'.','Undo',function(){ S.dests.splice(i,0,gone); persist(); renderAll(); });
     });
-    p.appendChild(box);
+    dl.appendChild(box);
   });
+  sortable(dl,'.dest','.dh',reorderDests);
   var add=document.createElement('button'); add.className='linkbtn'; add.textContent='+ Add a destination';
   add.addEventListener('click',function(){
     var n={id:uid(), label:'New destination', vault:'', behavior:'create', folder:'', name:'{{date}} Freewrite', props:'', content:'{{text}}'};
@@ -634,9 +684,17 @@ function renderClipPane(){
   g.appendChild(sw('Send without the clipboard','For Linux, or when clips arrive empty. Very long pages may not fit.',S.legacy,function(v){ S.legacy=v; save('legacy',v); }));
   p.appendChild(g);
   var sl=document.createElement('div'); sl.className='sec field';
-  sl.innerHTML='<span class="eyebrow">Settings link</span><p class="hint">One link that carries these destinations and your look, not your writing. Open it in another browser, keep it in a note, or share it. It includes vault names.</p>';
+  sl.innerHTML='<span class="eyebrow">Settings link</span><p class="hint">One link that carries these destinations and your look, not your writing. Keep it in a note, share it, or paste it here in another browser. It includes vault names.</p>';
   var cb=document.createElement('button'); cb.className='linkbtn'; cb.style.cssText='align-self:flex-start;margin-left:-8px'; cb.textContent='Copy settings link';
-  cb.addEventListener('click',copySettingsLink); sl.appendChild(cb); p.appendChild(sl);
+  cb.addEventListener('click',copySettingsLink); sl.appendChild(cb);
+  var pr=document.createElement('div'); pr.className='row'; pr.style.gap='6px';
+  pr.innerHTML='<input id="pasteLink" class="grow" placeholder="Paste a settings link" spellcheck="false" autocomplete="off" aria-label="Paste a settings link" style="background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:7px 9px;min-width:0"><button id="applyLink">Apply</button>';
+  var pin=pr.querySelector('#pasteLink'), pab=pr.querySelector('#applyLink');
+  function go(){ if(pin.value.trim()) checkSettingsLink(pin.value); }
+  pab.addEventListener('click',go);
+  pin.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } });
+  pin.addEventListener('paste',function(){ setTimeout(go,0); });
+  sl.appendChild(pr); p.appendChild(sl);
 }
 function renderLookPane(){
   var p=$('paneLook'); p.innerHTML='';
@@ -775,9 +833,10 @@ function copySettingsLink(){
   });
 }
 function clearHash(){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } }
-function checkSettingsLink(){
-  var m=location.hash.match(/^#settings=([01]\.[A-Za-z0-9_-]+)$/);
-  if(!m) return;
+function checkSettingsLink(pasted){
+  var src=typeof pasted==='string'?pasted.trim():location.hash;
+  var m=src.match(/#settings=([01]\.[A-Za-z0-9_-]+)\s*$/);
+  if(!m){ if(typeof pasted==='string') toast('That doesn’t look like a settings link. It should end with #settings= and a long code.'); return; }
   decodeSettings(m[1]).then(function(o){
     var n=cleanSettings(o);
     if(!n){ clearHash(); toast('That settings link didn’t work. It may be cut off.'); return; }
