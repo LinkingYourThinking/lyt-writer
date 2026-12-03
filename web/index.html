@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><!-- pre-launch: remove at launch -->
+<title>LYT Writer</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="description" content="A blank page for freewriting. One click clips it into your Obsidian vault.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&family=Atkinson+Hyperlegible+Next:ital,wght@0,200..800;1,200..800&family=Familjen+Grotesk:ital,wght@0,400..700;1,400..700&display=swap">
+<!--
+  LYT Writer, a one-off web app from Linking Your Thinking.
+
+  The clip handoff (saveToObsidian, tryClipboardWrite, sanitizeFileName) is adapted
+  from Obsidian Web Clipper, https://github.com/obsidianmd/obsidian-clipper
+  under the MIT License:
+
+  MIT License
+  Copyright (c) 2024 Obsidian
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+  LYT Writer is not made by or affiliated with Obsidian.
+-->
+<style>
+/* Themes follow Maps of the Ideaverse via the LYT Linear Calendar: Play, Soft Paper, LYT Mode */
+:root{
+  --bg:#ffffff; --edge:#161616; --ink:#161616; --title:#161616; --muted:#5a5a5a; --line:#e2e2de; --hair:#ececea;
+  --soft:#f7f7f5; --accent:#5b2e91; --accent-ink:#ffffff; --band:rgba(91,46,145,.10);
+  --font:'Recursive', system-ui, sans-serif; --size:19px; --measure:680px; --hdr:57px;
+}
+[data-lw-theme="paper"]{ --edge:#575279; --bg:#eee6dd; --ink:#575279; --title:#575279; --muted:#6a6684; --line:#d1c9c2; --hair:#e2d8ce;
+  --soft:#e6dbd1; --accent:#1a7da4; --accent-ink:#ffffff; --band:rgba(26,125,164,.12); }
+[data-lw-theme="dark"]{ --edge:hsl(225,14%,40%); --bg:hsl(225,12%,20%); --ink:hsl(191,54%,64%); --title:hsl(59,81%,47%); --muted:hsl(224,17%,68%); --line:hsl(225,18%,27%); --hair:hsl(225,14%,24%);
+  --soft:hsl(231,9%,15%); --accent:hsl(58,86%,66%); --accent-ink:hsl(225,12%,16%); --band:hsla(58,86%,66%,.13); color-scheme:dark; }
+[data-font="atkinson"]{ --font:'Atkinson Hyperlegible Next', system-ui, sans-serif; }
+[data-font="familjen"]{ --font:'Familjen Grotesk', system-ui, sans-serif; }
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
+body{font-family:var(--font);font-size:14px;line-height:1.4;display:flex;flex-direction:column}
+[data-font="recursive"] body{font-variation-settings:'CASL' 1}
+.num{font-variant-numeric:tabular-nums}
+[data-font="recursive"] .num{font-variation-settings:'CASL' .4,'MONO' 1}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;background:var(--bg);border:1px solid var(--edge);padding:7px 11px;line-height:1.2;border-radius:8px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sr{position:absolute;left:-9999px}
+svg{flex:none}
+
+/* top bar: the content gets the top of the screen, so the bar stays one quiet row */
+header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:12px 20px;min-height:var(--hdr);
+  background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--hair);transition:opacity .45s ease, border-color .45s ease}
+body.typing header{opacity:0;border-bottom-color:transparent}
+body.typing header:focus-within{opacity:1}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--title);white-space:nowrap}
+.motif{display:flex;align-items:center}
+.motif i{display:block;width:14px;height:1px;background:var(--ink)}
+.count{font-size:11px;color:var(--muted);white-space:nowrap}
+.tools{margin-left:auto;display:flex;align-items:center;gap:6px}
+.icon{border:0;background:none;color:var(--ink);width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;opacity:.75}
+.icon:hover{background:var(--band);opacity:1}
+.icon.on{color:var(--accent);opacity:1;box-shadow:inset 0 -2px 0 var(--accent)}
+
+/* Clip: one button that does the thing, plus a chevron for the other destinations */
+.clip{display:flex;align-items:stretch;margin-right:4px}
+.clip button{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;height:34px}
+#clipBtn{border-radius:8px 0 0 8px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;max-width:44vw}
+#clipBtn .dn{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clipMore{border-radius:0 8px 8px 0;padding:0 7px;border-left:1px solid color-mix(in srgb,var(--accent-ink) 35%,var(--accent));display:inline-flex;align-items:center}
+.clip.one #clipBtn{border-radius:8px}
+.clip.one #clipMore{display:none}
+#clipMore svg{transition:transform .15s}
+#clipMore[aria-expanded="true"] svg{transform:rotate(180deg)}
+
+/* the page */
+main{flex:1;display:flex;justify-content:center;min-height:0}
+#ed{width:100%;max-width:calc(var(--measure) + 48px);height:100%;border:0;outline:0;resize:none;background:transparent;color:var(--ink);
+  font-size:var(--size);line-height:1.65;padding:7vh 24px 40vh;caret-color:var(--accent)}
+#ed::placeholder{color:var(--muted);opacity:.6}
+#ed:focus-visible{outline:0}
+
+/* floating cards: top-right, 12px in, just under the header; one at a time */
+.card{position:fixed;top:calc(var(--hdr) + 6px);right:12px;z-index:60;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - var(--hdr) - 18px);
+  overflow-y:auto;overscroll-behavior:contain;display:none;flex-direction:column;gap:10px;padding:12px 14px 14px;
+  background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  border:1px solid var(--edge);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);opacity:0;transform:translateY(-4px);transition:opacity .16s,transform .16s}
+.card.open{display:flex}
+.card.shown{opacity:1;transform:none}
+.card h2{margin:0;font-size:16px;font-weight:800;color:var(--title)}
+.eyebrow{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.quiet{color:var(--muted);font-size:12px}
+.card p{margin:0;line-height:1.5}
+.card a{color:var(--accent)}
+
+/* destination menu (the chevron) */
+#destMenu{width:min(340px,calc(100vw - 24px));gap:4px;padding:10px}
+.drow{display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:8px;padding:8px 8px;text-align:left;width:100%}
+.drow:hover{background:var(--band)}
+.drow .dname{font-weight:700;color:var(--title)}
+.drow .dwhere{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}
+.drow .main{font-size:11px;color:var(--muted);flex:none}
+.mrow{display:flex;align-items:stretch;gap:2px}
+.mrow .pin{border:0;background:none;padding:0 8px;font-size:12px;color:var(--muted);visibility:hidden;border-radius:8px}
+.mrow:hover .pin{visibility:visible}
+.mrow .pin:hover{background:var(--band);color:var(--ink)}
+.linkbtn{border:0;background:none;padding:6px 8px;font-size:12px;color:var(--accent);font-weight:600;text-align:left;border-radius:8px}
+.linkbtn:hover{background:var(--band)}
+
+/* settings */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin:0 -14px;padding:0 10px}
+.tabs button{border:0;background:none;border-radius:0;padding:8px 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.tabs button.on{color:var(--title);box-shadow:inset 0 -2px 0 var(--accent)}
+.pane{display:none;flex-direction:column;gap:12px;padding-top:2px}
+.pane.on{display:flex}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label,.lab{font-size:12px;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea{background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:7px 9px;width:100%}
+.field textarea{min-height:64px;field-sizing:content;max-height:240px;resize:vertical;line-height:1.45;font-size:13px}
+[data-font="recursive"] .field textarea,[data-font="recursive"] .mono{font-variation-settings:'CASL' .4,'MONO' 1}
+.hint{font-size:11.5px;color:var(--muted);line-height:1.45}
+.chips{display:flex;flex-wrap:wrap;gap:0}
+.chips button{border-radius:0;margin-left:-1px;padding:5px 10px;font-size:13px}
+.chips button:first-child{border-radius:8px 0 0 8px;margin-left:0}
+.chips button:last-child{border-radius:0 8px 8px 0}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.row{display:flex;align-items:center;gap:10px}
+.row .grow{flex:1}
+.sw{display:flex;align-items:center;gap:10px;cursor:pointer;padding:2px 0}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .tr{width:30px;height:18px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw .tr::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--bg);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.sw input:checked + .tr{background:var(--accent)}
+.sw input:checked + .tr::after{transform:translateX(12px)}
+.sw input:focus-visible + .tr{outline:2px solid var(--accent);outline-offset:2px}
+.sw .t{font-size:13px}
+.sw .t small{display:block;color:var(--muted);font-size:11.5px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:18px;padding:0;border:0;background:transparent;cursor:pointer;width:100%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.sec{border-top:1px solid var(--line);padding-top:12px}
+
+/* a destination in settings: folds, chevron inside the row */
+.dest{border:1px solid var(--line);border-radius:8px}
+.dest > .dh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:9px 10px;text-align:left;border-radius:8px}
+.dest > .dh:hover{background:var(--band)}
+.dest > .dh svg{transition:transform .15s}
+.dest.open > .dh svg{transform:rotate(90deg)}
+.dest .dh .dname{font-weight:700;color:var(--title)}
+.dest .dh .dwhere{margin-left:auto;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
+.dest .db{display:none;flex-direction:column;gap:10px;padding:4px 10px 12px}
+.dest.open .db{display:flex}
+.danger{border:0;background:none;color:#b00020;font-size:12px;font-weight:600;padding:5px 6px;border-radius:8px}
+[data-lw-theme="dark"] .danger{color:#ff8a9a}
+.danger:hover{background:var(--band)}
+
+/* recent */
+.rec{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid var(--hair)}
+.rec:first-child{border-top:0}
+.rec .rw{flex:1;min-width:0}
+.rec .rt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rec .rm{font-size:11.5px;color:var(--muted)}
+.rec button{border:0;background:none;color:var(--accent);font-weight:600;font-size:12px;padding:4px 6px;border-radius:8px;flex:none}
+.rec button:hover{background:var(--band)}
+kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;display:none;align-items:center;gap:12px;
+  background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:13px;max-width:calc(100vw - 24px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.toast.show{display:flex}
+.toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:0}
+
+@media (max-width:520px){
+  header{padding:10px 12px;gap:10px}
+  .brand .bn{display:none}
+  .count{display:none}
+  #ed{padding:5vh 16px 40vh}
+}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="brand"><span class="motif" aria-hidden="true">
+    <svg width="11" height="11" viewBox="0 0 11 11"><defs><linearGradient id="gv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6c2f90"/><stop offset="1" stop-color="#13b6e3"/></linearGradient></defs><circle cx="5.5" cy="5.5" r="5.5" fill="url(#gv)"/></svg>
+    <i></i>
+    <svg width="11" height="11" viewBox="0 0 11 11"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ed3982"/><stop offset="1" stop-color="#ffcf34"/></linearGradient></defs><rect width="11" height="11" fill="url(#gm)"/></svg>
+  </span><span class="bn">LYT Writer</span></div>
+  <span class="count num" id="count" aria-live="off">0 words</span>
+  <div class="tools">
+    <div class="clip" id="clipGroup">
+      <button id="clipBtn" aria-keyshortcuts="Meta+Enter Control+Enter"><span>Clip</span><span class="dn" id="clipDest"></span></button>
+      <button id="clipMore" aria-label="Clip somewhere else" aria-expanded="false" aria-haspopup="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <button id="newBtn" class="icon" aria-label="New page"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
+    <button id="setBtn" class="icon" aria-label="Settings" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+</header>
+
+<main><label class="sr" for="ed">Your page</label><textarea id="ed" spellcheck="true" placeholder="Start writing."></textarea></main>
+
+<div id="destMenu" class="card" role="menu" aria-label="Clip to"></div>
+
+<div id="setCard" class="card" role="dialog" aria-label="Settings">
+  <div class="tabs" role="tablist">
+    <button data-tab="clip" class="on" role="tab">Clip</button>
+    <button data-tab="look" role="tab">Look</button>
+    <button data-tab="recent" role="tab">Recent</button>
+    <button data-tab="about" role="tab">About</button>
+  </div>
+  <div class="pane on" data-pane="clip" id="paneClip"></div>
+  <div class="pane" data-pane="look" id="paneLook"></div>
+  <div class="pane" data-pane="recent" id="paneRecent"></div>
+  <div class="pane" data-pane="about" id="paneAbout"></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- storage (this browser only) ---------- */
+var K='lytw.';
+function load(k,d){ try{ var v=localStorage.getItem(K+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
+function save(k,v){ try{ localStorage.setItem(K+k,JSON.stringify(v)); }catch(e){} }
+
+var CHEV_R='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+var BEHAVIORS=[
+  ['create','New note'],
+  ['append-specific','Add to a note, at the bottom'],
+  ['prepend-specific','Add to a note, at the top'],
+  ['append-daily','Daily note, at the bottom'],
+  ['prepend-daily','Daily note, at the top']
+];
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function defaults(){
+  return [
+    {id:uid(), label:'Inbox', vault:'', behavior:'create', folder:'+', name:'{{date}} {{time}} Freewrite',
+     props:'up:\nrelated:\ncreated: "{{date}}"\ncollections:', content:'{{text}}'},
+    {id:uid(), label:'Daily note', vault:'', behavior:'append-daily', folder:'', name:'',
+     props:'', content:'\n\n## Freewrite {{time}}\n{{text}}'}
+  ];
+}
+
+var S={
+  dests: load('dests',null) || defaults(),
+  main: load('main',null),
+  theme: load('theme',null),
+  font: load('font','recursive'),
+  size: load('size',19),
+  measure: load('measure',680),
+  focus: load('focus',true),
+  silent: load('silent',true),
+  clear: load('clear',true),
+  legacy: load('legacy',false),
+  recent: load('recent',[]),
+  told: load('told',false),
+  opened: load('opened',false)
+};
+if(!S.dests.length) S.dests=defaults();
+if(!S.main || !S.dests.some(function(d){return d.id===S.main;})) S.main=S.dests[0].id;
+if(!S.theme) S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
+function persist(){ save('dests',S.dests); save('main',S.main); }
+
+var $=function(id){ return document.getElementById(id); };
+var ed=$('ed'), root=document.documentElement;
+function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function destById(id){ for(var i=0;i<S.dests.length;i++) if(S.dests[i].id===id) return S.dests[i]; return S.dests[0]; }
+
+/* ---------- look ---------- */
+function applyLook(){
+  root.setAttribute('data-lw-theme',S.theme);
+  root.setAttribute('data-font',S.font);
+  root.style.setProperty('--size',S.size+'px');
+  root.style.setProperty('--measure',S.measure+'px');
+  var h=$('hdr').getBoundingClientRect().height; if(h) root.style.setProperty('--hdr',Math.round(h)+'px');
+}
+
+/* ---------- the page ---------- */
+ed.value=load('draft','');
+var dirtySinceClip=load('dirty',false);
+function words(t){ var m=t.trim().match(/\S+/g); return m?m.length:0; }
+function updCount(){ var n=words(ed.value); $('count').textContent=n.toLocaleString()+(n===1?' word':' words'); }
+var saveT=null, typingT=null;
+ed.addEventListener('input',function(){
+  updCount(); dirtySinceClip=true;
+  clearTimeout(saveT); saveT=setTimeout(function(){ save('draft',ed.value); save('dirty',true); },250);
+  if(S.focus){ document.body.classList.add('typing'); }
+});
+document.addEventListener('mousemove',function(e){
+  if(!document.body.classList.contains('typing')) return;
+  if(Math.abs(e.movementX)+Math.abs(e.movementY)<3) return;
+  document.body.classList.remove('typing');
+});
+window.addEventListener('beforeunload',function(){ save('draft',ed.value); });
+
+/* ---------- variables ---------- */
+function pad(n){ return (n<10?'0':'')+n; }
+function vars(text){
+  var d=new Date(), first=(text.split('\n').find(function(l){ return l.trim(); })||'').replace(/^#+\s*/,'').trim();
+  return {
+    date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),
+    time:pad(d.getHours())+':'+pad(d.getMinutes()),
+    title:first.slice(0,80),
+    words:String(words(text)),
+    text:text
+  };
+}
+function fill(pattern,v){ return String(pattern||'').replace(/\{\{\s*(date|time|title|words|text)\s*\}\}/g,function(_,k){ return v[k]; }); }
+
+/* ---------- the clip handoff, adapted from Obsidian Web Clipper (MIT) ---------- */
+/* src/utils/string-utils.ts: sanitizeFileName */
+function sanitizeFileName(fileName){
+  var platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||'';
+  var isWindows=/win/i.test(platform);
+  var isMac=/mac/i.test(platform);
+  var sanitized=fileName.replace(/[#|\^\[\]]/g,'');
+  if(isWindows){
+    sanitized=sanitized
+      .replace(/[<>:"\/\\?*\x00-\x1F]/g,'')
+      .replace(/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i,'_$1$2')
+      .replace(/[\s.]+$/,'');
+  } else if(isMac){
+    sanitized=sanitized
+      .replace(/[\/:\x00-\x1F]/g,'')
+      .replace(/^\./,'_');
+  } else {
+    sanitized=sanitized
+      .replace(/[<>:"\/\\|?*\x00-\x1F]/g,'')
+      .replace(/^\./,'_');
+  }
+  sanitized=sanitized
+    .replace(/^\.+/,'')
+    .trim()
+    .slice(0,245);
+  if(sanitized.length===0) sanitized='Untitled';
+  return sanitized;
+}
+
+/* src/utils/obsidian-url.ts: openObsidianUrl. A web page can't open tabs for the app,
+   so the URI goes through a link click, which every browser hands to the app. */
+function openObsidianUrl(url){
+  var a=document.createElement('a'); a.href=url; a.rel='noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* src/utils/clipboard-utils.ts: copyToClipboard (the extension's content-script fallback
+   becomes a hidden textarea and execCommand here) */
+function copyToClipboard(text){
+  return (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text):Promise.reject())
+    .then(function(){ return true; })
+    .catch(function(){
+      try{
+        var t=document.createElement('textarea'); t.value=text; t.setAttribute('readonly','');
+        t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select();
+        var ok=document.execCommand('copy'); t.remove(); return ok;
+      }catch(e){ return false; }
+    });
+}
+
+var CLIPBOARD_ERROR='LYT Writer could not reach your clipboard. Your text is safe in LYT Writer: open it, then Settings, Recent.';
+
+/* src/utils/obsidian-note-creator.ts: tryClipboardWrite */
+function tryClipboardWrite(fileContent,obsidianUrl){
+  return copyToClipboard(fileContent).then(function(success){
+    if(success){
+      /* &clipboard tells Obsidian to read data from clipboard instead of the content param.
+         content is a fallback shown only if Obsidian can't access the clipboard (e.g. on Linux). */
+      obsidianUrl+='&clipboard&content='+encodeURIComponent(CLIPBOARD_ERROR);
+    } else {
+      obsidianUrl+='&content='+encodeURIComponent(fileContent);
+    }
+    openObsidianUrl(obsidianUrl);
+    return obsidianUrl;
+  });
+}
+
+/* src/utils/obsidian-note-creator.ts: saveToObsidian */
+function obsidianUrlFor(noteName,path,vault,behavior){
+  var obsidianUrl;
+  var isDailyNote=behavior==='append-daily'||behavior==='prepend-daily';
+  if(isDailyNote){
+    obsidianUrl='obsidian://daily?';
+  } else {
+    if(path&&!path.endsWith('/')) path+='/';
+    var formattedNoteName=sanitizeFileName(noteName);
+    obsidianUrl='obsidian://new?file='+encodeURIComponent(path+formattedNoteName);
+  }
+  if(behavior.indexOf('append')===0) obsidianUrl+='&append=true';
+  else if(behavior.indexOf('prepend')===0) obsidianUrl+='&prepend=true';
+  else if(behavior==='overwrite') obsidianUrl+='&overwrite=true';
+  obsidianUrl+=vault?'&vault='+encodeURIComponent(vault):'';
+  if(S.silent) obsidianUrl+='&silent=true';
+  return obsidianUrl;
+}
+function saveToObsidian(fileContent,noteName,path,vault,behavior){
+  var obsidianUrl=obsidianUrlFor(noteName,path,vault,behavior);
+  if(S.legacy){
+    obsidianUrl+='&content='+encodeURIComponent(fileContent);
+    openObsidianUrl(obsidianUrl);
+    return Promise.resolve(obsidianUrl);
+  }
+  return tryClipboardWrite(fileContent,obsidianUrl);
+}
+/* ---------- end of the adapted handoff ---------- */
+
+function build(dest,text){
+  var v=vars(text);
+  var body=fill(dest.content||'{{text}}',v);
+  var file=body;
+  if(dest.behavior==='create'){
+    var fm=fill(dest.props||'',v).replace(/^\s*---\s*\n?|\n?\s*---\s*$/g,'').trim();
+    if(fm) file='---\n'+fm+'\n---\n'+body;
+  }
+  var name=dest.behavior.indexOf('daily')>-1?'':fill(dest.name||'{{date}} {{time}} Freewrite',v);
+  return {file:file, name:name, path:(dest.folder||'').replace(/^\/+/,''), shown:name?sanitizeFileName(name):'daily note'};
+}
+function whereText(d){
+  if(d.behavior.indexOf('daily')>-1) return d.behavior==='append-daily'?'Daily note, bottom':'Daily note, top';
+  var f=(d.folder||'').replace(/\/+$/,'');
+  if(d.behavior==='create') return (f?f+'/':'Vault root')+' · new note';
+  return (f?f+'/':'')+(d.name||'a note')+(d.behavior==='append-specific'?' · bottom':' · top');
+}
+
+var lastClip=null;
+function clip(dest){
+  var text=ed.value;
+  if(!text.trim()){ toast('Nothing to clip yet.'); ed.focus(); return; }
+  closeCards();
+  var b=build(dest,text);
+  var item={t:Date.now(), dest:dest.label, note:b.shown, text:text};
+  S.recent.unshift(item); S.recent=S.recent.slice(0,20); save('recent',S.recent);
+  var left=false; var onBlur=function(){ left=true; };
+  window.addEventListener('blur',onBlur);
+  saveToObsidian(b.file,b.name,b.path,dest.vault||'',dest.behavior).then(function(url){
+    lastClip=url; dirtySinceClip=false; save('dirty',false);
+    var msg='Clipped to '+dest.label+(b.name?': '+b.shown:'')+'.';
+    if(S.clear){
+      var kept=text; ed.value=''; save('draft',''); updCount();
+      toast(msg,'Undo',function(){ ed.value=kept; save('draft',kept); updCount(); ed.focus(); });
+    } else toast(msg);
+    if(!S.told){ S.told=true; save('told',true);
+      setTimeout(function(){ toast('First clip: if your browser asks to open Obsidian, tick “Always allow”. After that it’s one click.',null,null,9000); },2600); }
+    setTimeout(function(){
+      window.removeEventListener('blur',onBlur);
+      if(left||document.hidden){ if(!S.opened){ S.opened=true; save('opened',true); } return; }
+      if(!S.opened){
+        toast('Obsidian didn’t open? It needs to be installed on this device. Your text is in Settings, Recent.','Recent',function(){ openSettings('recent'); },9000);
+      }
+    },2200);
+  });
+}
+function mainDest(){ return destById(S.main); }
+
+/* ---------- header clip button ---------- */
+function renderClipBtn(){
+  $('clipDest').textContent=S.dests.length>1?'· '+mainDest().label:'';
+  $('clipGroup').classList.toggle('one',S.dests.length<2);
+  $('clipBtn').setAttribute('aria-label','Clip to '+mainDest().label);
+}
+$('clipBtn').addEventListener('click',function(){ clip(mainDest()); });
+
+/* ---------- cards (one at a time, click away or Esc closes) ---------- */
+var openCard=null;
+function showCard(el,btn){
+  closeCards();
+  el.classList.add('open'); requestAnimationFrame(function(){ el.classList.add('shown'); });
+  openCard=el; if(btn) btn.setAttribute('aria-expanded','true');
+}
+function closeCards(){
+  ['destMenu','setCard'].forEach(function(id){ $(id).classList.remove('open','shown'); });
+  $('clipMore').setAttribute('aria-expanded','false'); $('setBtn').setAttribute('aria-expanded','false');
+  $('setBtn').classList.remove('on'); openCard=null;
+}
+document.addEventListener('mousedown',function(e){
+  if(!openCard) return;
+  if(openCard.contains(e.target)) return;
+  if(e.target.closest('#clipMore,#setBtn')) return;
+  closeCards();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&openCard){ closeCards(); ed.focus(); }
+  if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){ e.preventDefault(); clip(mainDest()); }
+});
+
+/* the chevron: every destination, one click clips there */
+function renderDestMenu(){
+  var m=$('destMenu'); m.innerHTML='<div class="eyebrow" style="padding:2px 8px 4px">Clip to</div>';
+  S.dests.forEach(function(d){
+    var r=document.createElement('div'); r.className='mrow';
+    r.innerHTML='<button class="drow" role="menuitem"><span class="dname">'+esc(d.label)+'</span>'+
+      (d.id===S.main?'<span class="main">Main</span>':'')+'<span class="dwhere">'+esc(whereText(d))+'</span></button>'+
+      (d.id===S.main?'':'<button class="pin" aria-label="Make '+esc(d.label)+' the main button">Make main</button>');
+    r.querySelector('.drow').addEventListener('click',function(){ clip(d); });
+    var p=r.querySelector('.pin'); if(p) p.addEventListener('click',function(){ S.main=d.id; persist(); renderAll(); showCard($('destMenu'),$('clipMore')); });
+    m.appendChild(r);
+  });
+  var lb=document.createElement('button'); lb.className='linkbtn'; lb.textContent='Edit destinations';
+  lb.addEventListener('click',function(){ openSettings('clip'); }); m.appendChild(lb);
+}
+$('clipMore').addEventListener('click',function(){
+  if(openCard===$('destMenu')){ closeCards(); return; }
+  renderDestMenu(); showCard($('destMenu'),$('clipMore'));
+});
+
+/* ---------- settings ---------- */
+function openSettings(tab){
+  renderSettings();
+  setTab(tab||'clip');
+  showCard($('setCard'),$('setBtn')); $('setBtn').classList.add('on');
+}
+$('setBtn').addEventListener('click',function(){
+  if(openCard===$('setCard')){ closeCards(); return; }
+  openSettings(curTab);
+});
+var curTab='clip';
+function setTab(t){
+  curTab=t;
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){ b.classList.toggle('on',b.dataset.tab===t); });
+  Array.prototype.forEach.call(document.querySelectorAll('.pane'),function(p){ p.classList.toggle('on',p.dataset.pane===t); });
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tabs button'),function(b){ b.addEventListener('click',function(){ setTab(b.dataset.tab); }); });
+
+function sw(label,small,on,cb){
+  var l=document.createElement('label'); l.className='sw';
+  l.innerHTML='<input type="checkbox"'+(on?' checked':'')+'><span class="tr"></span><span class="t">'+esc(label)+(small?'<small>'+esc(small)+'</small>':'')+'</span>';
+  l.querySelector('input').addEventListener('change',function(e){ cb(e.target.checked); });
+  return l;
+}
+function chips(opts,val,cb){
+  var c=document.createElement('div'); c.className='chips';
+  opts.forEach(function(o){ var b=document.createElement('button'); b.textContent=o[1]; if(o[0]===val) b.className='on';
+    b.addEventListener('click',function(){ Array.prototype.forEach.call(c.children,function(x){ x.classList.remove('on'); }); b.classList.add('on'); cb(o[0]); });
+    c.appendChild(b); });
+  return c;
+}
+var openDest={};
+function renderClipPane(){
+  var p=$('paneClip'); p.innerHTML='';
+  var intro=document.createElement('p'); intro.className='hint';
+  intro.innerHTML='Where your page goes. The main one is the Clip button; the chevron beside it lists the rest. Use <span class="mono">{{date}}</span>, <span class="mono">{{time}}</span>, <span class="mono">{{title}}</span> (your first line), <span class="mono">{{words}}</span> and <span class="mono">{{text}}</span> in any field.';
+  p.appendChild(intro);
+  S.dests.forEach(function(d){
+    var box=document.createElement('div'); box.className='dest'+(openDest[d.id]?' open':'');
+    var isDaily=d.behavior.indexOf('daily')>-1, isNew=d.behavior==='create';
+    box.innerHTML='<button class="dh">'+CHEV_R+'<span class="dname">'+esc(d.label)+'</span><span class="dwhere">'+esc(whereText(d))+'</span></button>'+
+      '<div class="db">'+
+      '<div class="field"><label>Name</label><input data-k="label" value="'+esc(d.label)+'"></div>'+
+      '<div class="field"><label>Add it as</label><select data-k="behavior">'+BEHAVIORS.map(function(b){ return '<option value="'+b[0]+'"'+(b[0]===d.behavior?' selected':'')+'>'+b[1]+'</option>'; }).join('')+'</select></div>'+
+      '<div class="field"><label>Vault</label><input data-k="vault" value="'+esc(d.vault)+'" placeholder="The vault Obsidian last had open"><span class="hint">The vault’s name exactly as Obsidian shows it.</span></div>'+
+      (isDaily?'<p class="hint">Goes to today’s daily note, using the folder and template set in Obsidian’s Daily notes plugin.</p>':
+      '<div class="field"><label>Folder</label><input data-k="folder" class="mono" value="'+esc(d.folder)+'" placeholder="Vault root"></div>'+
+      '<div class="field"><label>'+(isNew?'Note name':'Note to add to')+'</label><input data-k="name" class="mono" value="'+esc(d.name)+'"></div>')+
+      (isNew?'<div class="field"><label>Properties</label><textarea data-k="props" spellcheck="false" placeholder="Leave empty for none">'+esc(d.props)+'</textarea></div>':'')+
+      '<div class="field"><label>Content</label><textarea data-k="content" spellcheck="false">'+esc(d.content)+'</textarea></div>'+
+      '<div class="row"><span class="quiet grow">'+(d.id===S.main?'This is the Clip button.':'')+'</span>'+
+      (d.id===S.main?'':'<button class="linkbtn" data-act="main">Make it the Clip button</button>')+
+      (S.dests.length>1?'<button class="danger" data-act="del">Delete</button>':'')+'</div>'+
+      '</div>';
+    box.querySelector('.dh').addEventListener('click',function(){ openDest[d.id]=!openDest[d.id]; box.classList.toggle('open'); });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-k]'),function(inp){
+      inp.addEventListener('input',function(){ d[inp.dataset.k]=inp.value; persist(); renderClipBtn();
+        box.querySelector('.dh .dname').textContent=d.label; box.querySelector('.dh .dwhere').textContent=whereText(d); });
+      if(inp.dataset.k==='behavior') inp.addEventListener('change',function(){
+        if(d.behavior!=='create'&&!d.name) d.name=d.behavior.indexOf('specific')>-1?'Freewrites':'';
+        persist(); openDest[d.id]=true; renderClipPane(); });
+    });
+    var mb=box.querySelector('[data-act="main"]'); if(mb) mb.addEventListener('click',function(){ S.main=d.id; persist(); renderAll(); });
+    var db=box.querySelector('[data-act="del"]'); if(db) db.addEventListener('click',function(){
+      var i=S.dests.indexOf(d), gone=S.dests.splice(i,1)[0];
+      if(S.main===gone.id) S.main=S.dests[0].id; persist(); renderAll();
+      toast('Deleted '+gone.label+'.','Undo',function(){ S.dests.splice(i,0,gone); persist(); renderAll(); });
+    });
+    p.appendChild(box);
+  });
+  var add=document.createElement('button'); add.className='linkbtn'; add.textContent='+ Add a destination';
+  add.addEventListener('click',function(){
+    var n={id:uid(), label:'New destination', vault:'', behavior:'create', folder:'', name:'{{date}} {{time}} Freewrite', props:'', content:'{{text}}'};
+    S.dests.push(n); openDest[n.id]=true; persist(); renderAll();
+  });
+  p.appendChild(add);
+  var g=document.createElement('div'); g.className='sec'; g.style.cssText='display:flex;flex-direction:column;gap:10px';
+  g.appendChild(sw('Clear the page after a clip','Undo stays in the message, and every clip is kept in Recent.',S.clear,function(v){ S.clear=v; save('clear',v); }));
+  g.appendChild(sw('Don’t open the note','Obsidian saves it without opening it.',S.silent,function(v){ S.silent=v; save('silent',v); }));
+  g.appendChild(sw('Send without the clipboard','For Linux, or when clips arrive empty. Very long pages may not fit.',S.legacy,function(v){ S.legacy=v; save('legacy',v); }));
+  p.appendChild(g);
+}
+function renderLookPane(){
+  var p=$('paneLook'); p.innerHTML='';
+  function grp(l,el){ var f=document.createElement('div'); f.className='field'; f.innerHTML='<span class="lab">'+l+'</span>'; f.appendChild(el); p.appendChild(f); }
+  grp('Theme',chips([['play','Play'],['paper','Soft Paper'],['dark','LYT Mode']],S.theme,function(v){ S.theme=v; save('theme',v); applyLook(); }));
+  grp('Font',chips([['recursive','Recursive'],['atkinson','Atkinson'],['familjen','Familjen']],S.font,function(v){ S.font=v; save('font',v); applyLook(); }));
+  function range(l,min,max,val,unit,cb){
+    var f=document.createElement('div'); f.className='field';
+    f.innerHTML='<span class="lab">'+l+' <span class="num" style="font-weight:400">'+val+unit+'</span></span><input type="range" min="'+min+'" max="'+max+'" value="'+val+'">';
+    var r=f.querySelector('input'), o=f.querySelector('.num');
+    r.addEventListener('input',function(){ o.textContent=r.value+unit; cb(+r.value); });
+    p.appendChild(f);
+  }
+  range('Text size',15,28,S.size,'px',function(v){ S.size=v; save('size',v); applyLook(); });
+  range('Line length',480,960,S.measure,'px',function(v){ S.measure=v; save('measure',v); applyLook(); });
+  p.appendChild(sw('Hide the top bar while I write','Move the mouse to bring it back.',S.focus,function(v){ S.focus=v; save('focus',v); }));
+}
+function ago(t){
+  var s=(Date.now()-t)/1000;
+  if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+' min ago'; if(s<86400) return Math.floor(s/3600)+' h ago';
+  var d=new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function renderRecentPane(){
+  var p=$('paneRecent'); p.innerHTML='';
+  if(!S.recent.length){ p.innerHTML='<p class="quiet">Every clip lands here too, in this browser, so nothing you write is lost. The last 20 are kept.</p>'; return; }
+  var list=document.createElement('div');
+  S.recent.forEach(function(r,i){
+    var row=document.createElement('div'); row.className='rec';
+    var first=(r.text.trim().split('\n')[0]||'').slice(0,90);
+    row.innerHTML='<div class="rw"><div class="rt">'+esc(first)+'</div><div class="rm"><span class="num">'+ago(r.t)+'</span> · '+esc(r.dest)+(r.note&&r.note!=='daily note'?' · '+esc(r.note):'')+' · <span class="num">'+words(r.text)+'</span> words</div></div><button>Restore</button>';
+    row.querySelector('button').addEventListener('click',function(){
+      var kept=ed.value; ed.value=r.text; save('draft',r.text); updCount(); closeCards(); ed.focus();
+      if(kept.trim()&&kept!==r.text){ S.recent.splice(1,0,{t:Date.now(),dest:'Swapped out',note:'',text:kept}); S.recent=S.recent.slice(0,20); save('recent',S.recent);
+        toast('Restored. Your last page is in Recent.','Undo',function(){ ed.value=kept; save('draft',kept); updCount(); }); }
+      else toast('Restored.');
+    });
+    list.appendChild(row);
+  });
+  p.appendChild(list);
+  var c=document.createElement('button'); c.className='danger'; c.style.alignSelf='flex-start'; c.textContent='Clear Recent';
+  c.addEventListener('click',function(){ var old=S.recent; S.recent=[]; save('recent',[]); renderRecentPane();
+    toast('Recent cleared.','Undo',function(){ S.recent=old; save('recent',old); renderRecentPane(); }); });
+  p.appendChild(c);
+}
+function renderAboutPane(){
+  $('paneAbout').innerHTML=
+    '<h2>LYT Writer</h2>'+
+    '<p>A blank page for freewriting. When you’re done, Clip sends it into your Obsidian vault, where and how you set it up.</p>'+
+    '<div class="sec field"><span class="eyebrow">Where your words live</span><p class="hint">Only in this browser until you clip. Nothing is sent anywhere else. Clearing this site’s data clears the page and Recent.</p></div>'+
+    '<div class="sec field"><span class="eyebrow">How a clip works</span><p class="hint">Clip copies the note to your clipboard and asks Obsidian, through an <span class="mono">obsidian://</span> link, to make it. Obsidian has to be installed on this device. The first time, your browser asks to open Obsidian; tick “Always allow” and every clip after that is one click. Your clipboard then holds the clipped note.</p></div>'+
+    '<div class="sec field"><span class="eyebrow">Keys</span><p class="hint"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> + <kbd>Enter</kbd> clips to the Clip button’s destination. <kbd>Esc</kbd> closes a card.</p></div>'+
+    '<div class="sec field"><span class="eyebrow">Credit</span><p class="hint">The clip handoff is adapted from <a href="https://github.com/obsidianmd/obsidian-clipper" target="_blank" rel="noopener">Obsidian Web Clipper</a>, © 2024 Obsidian, MIT License. LYT Writer is not made by or affiliated with Obsidian.</p></div>'+
+    '<p class="quiet">From <a href="https://www.linkingyourthinking.com" target="_blank" rel="noopener">Linking Your Thinking</a>.</p>';
+}
+function renderSettings(){ renderClipPane(); renderLookPane(); renderRecentPane(); renderAboutPane(); }
+function renderAll(){ renderClipBtn(); if(openCard===$('setCard')) renderClipPane(); if(openCard===$('destMenu')) renderDestMenu(); }
+
+/* ---------- new page ---------- */
+$('newBtn').addEventListener('click',function(){
+  var kept=ed.value;
+  if(!kept.trim()){ ed.focus(); return; }
+  if(dirtySinceClip){ S.recent.unshift({t:Date.now(),dest:'Not clipped',note:'',text:kept}); S.recent=S.recent.slice(0,20); save('recent',S.recent); }
+  ed.value=''; save('draft',''); updCount(); ed.focus();
+  toast(dirtySinceClip?'New page. The last one wasn’t clipped; it’s in Recent.':'New page.','Undo',function(){ ed.value=kept; save('draft',kept); updCount(); ed.focus(); });
+  dirtySinceClip=false; save('dirty',false);
+});
+
+/* ---------- toast ---------- */
+var toastT=null;
+function toast(msg,act,fn,ms){
+  var t=$('toast'); t.innerHTML='<span>'+esc(msg)+'</span>'+(act?'<button>'+esc(act)+'</button>':'');
+  if(act) t.querySelector('button').addEventListener('click',function(){ t.classList.remove('show'); fn(); });
+  t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(function(){ t.classList.remove('show'); },ms||5000);
+}
+
+/* ---------- start ---------- */
+window.LYTW={S:S, build:build, urlFor:obsidianUrlFor, clip:clip};
+applyLook(); updCount(); renderClipBtn();
+window.addEventListener('resize',applyLook);
+ed.focus(); ed.setSelectionRange(ed.value.length,ed.value.length);
+})();
+</script>
+</body>
+</html>

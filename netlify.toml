@@ -1,0 +1,10 @@
+# Only the web/ folder is published. Everything else in this repo stays private.
+[build]
+  publish = "web"
+  command = ""
+
+# Pre-launch: keep search engines out. Remove at launch, with web/robots.txt and the robots meta tag in web/index.html.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
