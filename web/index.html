@@ -82,7 +82,7 @@ body.typing header:focus-within{opacity:1}
 .icon.on{color:var(--accent);opacity:1;box-shadow:inset 0 -2px 0 var(--accent)}
 
 /* Clip: one button that does the thing, plus a chevron for the other destinations */
-.clip{display:flex;align-items:stretch;margin-right:4px}
+.clip{display:flex;align-items:stretch;margin:0 4px}
 .clip button{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;height:34px}
 #clipBtn{border-radius:8px 0 0 8px;padding:0 12px;display:inline-flex;align-items:center;gap:7px;max-width:44vw}
 #clipBtn .dn{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -191,6 +191,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 
 /* toast */
+/* hover tips: our own, after half a second (browser title tips are slow or missing) */
+.tip{position:fixed;z-index:90;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;line-height:1.3;padding:5px 8px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity .12s}
+.tip.show{opacity:1}
+.tip kbd{border-color:color-mix(in srgb,var(--bg) 40%,transparent);color:inherit}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;display:none;align-items:center;gap:12px;
   background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:13px;max-width:calc(100vw - 24px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .toast.show{display:flex}
@@ -214,12 +218,12 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
   </span><span class="bn">LYT Writer</span></div>
   <span class="count num" id="count" aria-live="off">0 words</span>
   <div class="tools">
+    <button id="newBtn" class="icon" aria-label="New page" data-tip="New page"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
     <div class="clip" id="clipGroup">
       <button id="clipBtn" aria-keyshortcuts="Meta+Enter Control+Enter"><span>Clip</span><span class="dn" id="clipDest"></span></button>
-      <button id="clipMore" aria-label="Clip somewhere else" aria-expanded="false" aria-haspopup="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button id="clipMore" aria-label="Clip somewhere else" data-tip="Clip somewhere else" aria-expanded="false" aria-haspopup="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
-    <button id="newBtn" class="icon" aria-label="New page"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
-    <button id="setBtn" class="icon" aria-label="Settings" aria-expanded="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="setBtn" class="icon" aria-label="Settings" aria-expanded="false" data-tip="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
 </header>
 
@@ -489,6 +493,7 @@ function renderClipBtn(){
   $('clipDest').textContent=S.dests.length>1?'· '+mainDest().label:'';
   $('clipGroup').classList.toggle('one',S.dests.length<2);
   $('clipBtn').setAttribute('aria-label','Clip to '+mainDest().label);
+  $('clipBtn').dataset.tip='Clip to '+esc(mainDest().label)+' &nbsp;<kbd>'+(/mac|iphone|ipad/i.test(navigator.platform||'')?'⌘':'Ctrl')+'</kbd> <kbd>↵</kbd>';
 }
 $('clipBtn').addEventListener('click',function(){ clip(mainDest()); });
 
@@ -712,6 +717,27 @@ $('newBtn').addEventListener('click',function(){
   toast(dirtySinceClip?'New page. The last one wasn’t clipped; it’s in Recent.':'New page.','Undo',function(){ ed.value=kept; save('draft',kept); updCount(); ed.focus(); });
   dirtySinceClip=false; save('dirty',false);
 });
+
+/* ---------- hover tips ---------- */
+var tipEl=document.createElement('div'); tipEl.className='tip'; tipEl.setAttribute('aria-hidden','true'); document.body.appendChild(tipEl);
+var tipT=null, tipFor=null;
+function hideTip(){ clearTimeout(tipT); tipEl.classList.remove('show'); tipFor=null; }
+document.addEventListener('pointerover',function(e){
+  if(e.pointerType==='touch') return;
+  var t=e.target.closest('[data-tip]'); if(!t||t===tipFor) return;
+  hideTip(); tipFor=t;
+  tipT=setTimeout(function(){
+    if(t.getAttribute('aria-expanded')==='true') return;
+    tipEl.innerHTML=t.dataset.tip;
+    var r=t.getBoundingClientRect(), w=tipEl.offsetWidth;
+    tipEl.style.top=(r.bottom+8)+'px';
+    tipEl.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left+r.width/2-w/2))+'px';
+    tipEl.classList.add('show');
+  },500);
+});
+document.addEventListener('pointerout',function(e){ if(tipFor&&!tipFor.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener('pointerdown',hideTip);
+document.addEventListener('keydown',hideTip);
 
 /* ---------- toast ---------- */
 var toastT=null;
