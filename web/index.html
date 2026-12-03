@@ -259,7 +259,7 @@ var BEHAVIORS=[
 function uid(){ return Math.random().toString(36).slice(2,9); }
 function defaults(){
   return [
-    {id:uid(), label:'Inbox', vault:'', behavior:'create', folder:'+', name:'{{date}} {{time}} Freewrite',
+    {id:uid(), label:'Inbox', vault:'', behavior:'create', folder:'+', name:'{{date}} Freewrite',
      props:'up:\nrelated:\ncreated: "{{date}}"\ncollections:', content:'{{text}}'},
     {id:uid(), label:'Daily note', vault:'', behavior:'append-daily', folder:'', name:'',
      props:'', content:'\n\n## Freewrite {{time}}\n{{text}}'}
@@ -282,6 +282,8 @@ var S={
   opened: load('opened',false)
 };
 if(!S.dests.length) S.dests=defaults();
+/* Dec 3: the old default name carried the time; files are named by date only */
+S.dests.forEach(function(d){ if(d.name==='{{date}} {{time}} Freewrite') d.name='{{date}} Freewrite'; });
 if(!S.main || !S.dests.some(function(d){return d.id===S.main;})) S.main=S.dests[0].id;
 if(!S.theme) S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
 function persist(){ save('dests',S.dests); save('main',S.main); }
@@ -437,7 +439,7 @@ function build(dest,text){
     var fm=fill(dest.props||'',v).replace(/^\s*---\s*\n?|\n?\s*---\s*$/g,'').trim();
     if(fm) file='---\n'+fm+'\n---\n'+body;
   }
-  var name=dest.behavior.indexOf('daily')>-1?'':fill(dest.name||'{{date}} {{time}} Freewrite',v);
+  var name=dest.behavior.indexOf('daily')>-1?'':fill(dest.name||'{{date}} Freewrite',v);
   return {file:file, name:name, path:(dest.folder||'').replace(/^\/+/,''), shown:name?sanitizeFileName(name):'daily note'};
 }
 function whereText(d){
@@ -600,7 +602,7 @@ function renderClipPane(){
   });
   var add=document.createElement('button'); add.className='linkbtn'; add.textContent='+ Add a destination';
   add.addEventListener('click',function(){
-    var n={id:uid(), label:'New destination', vault:'', behavior:'create', folder:'', name:'{{date}} {{time}} Freewrite', props:'', content:'{{text}}'};
+    var n={id:uid(), label:'New destination', vault:'', behavior:'create', folder:'', name:'{{date}} Freewrite', props:'', content:'{{text}}'};
     S.dests.push(n); openDest[n.id]=true; persist(); renderAll();
   });
   p.appendChild(add);
