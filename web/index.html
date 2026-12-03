@@ -495,7 +495,9 @@ function obsidianUrlFor(noteName,path,vault,behavior){
 }
 function saveToObsidian(fileContent,noteName,path,vault,behavior){
   var obsidianUrl=obsidianUrlFor(noteName,path,vault,behavior);
-  if(S.legacy){
+  /* Obsidian on Linux can't read the clipboard, so there the note rides in the link itself
+     (the clipper's "legacy mode", decided for the person instead of a switch). */
+  if(S.legacy||(/linux/i.test(navigator.userAgent)&&!/android/i.test(navigator.userAgent))){
     obsidianUrl+='&content='+encodeURIComponent(fileContent);
     openObsidianUrl(obsidianUrl);
     return Promise.resolve(obsidianUrl);
@@ -734,7 +736,6 @@ function renderClipPane(){
   var g=document.createElement('div'); g.className='sec'; g.style.cssText='display:flex;flex-direction:column;gap:10px';
   g.appendChild(sw('Clear the page after a clip','Undo stays in the message, and every clip is kept in Recent.',S.clear,function(v){ S.clear=v; save('clear',v); }));
   g.appendChild(sw('Don’t open the note','Obsidian saves it without opening it.',S.silent,function(v){ S.silent=v; save('silent',v); }));
-  g.appendChild(sw('Send without the clipboard','For Linux, or when clips arrive empty. Very long pages may not fit.',S.legacy,function(v){ S.legacy=v; save('legacy',v); }));
   p.appendChild(g);
   var sl=document.createElement('div'); sl.className='sec field';
   sl.innerHTML='<span class="eyebrow">Settings link</span><p class="hint">One link that carries these destinations and your look, not your writing. Bookmark it, keep it in a note, share it, or paste it here in another browser. It includes vault names.</p>';
