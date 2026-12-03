@@ -222,6 +222,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 
 /* toast */
+/* reward pulse: the page's edges glow softly in the accent, then fade (under a second) */
+.pulse{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;
+  box-shadow:inset 0 0 90px 18px color-mix(in srgb,var(--pulse,var(--accent)) 30%,transparent)}
+[data-lw-theme="dark"] .pulse{--pulse:hsl(191,54%,64%)}
+.pulse.go{animation:lwpulse .9s ease-out}
+@keyframes lwpulse{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;display:none;align-items:center;gap:12px;
   background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:13px;max-width:calc(100vw - 24px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .toast.show{display:flex}
@@ -316,6 +322,7 @@ var S={
   size: load('size',19),
   measure: load('measure',680),
   focus: load('focus',true),
+  pulse: load('pulse',true),
   silent: load('silent',true),
   clear: load('clear',true),
   legacy: load('legacy',false),
@@ -348,10 +355,23 @@ function applyLook(){
 ed.value=load('draft','');
 var dirtySinceClip=load('dirty',false);
 function words(t){ var m=t.trim().match(/\S+/g); return m?m.length:0; }
-function updCount(){ var n=words(ed.value); $('count').textContent=n.toLocaleString()+(n===1?' word':' words'); }
+function updCount(){ if(typeof pulseBest==='number'&&ed.value.trim()==='') pulseBest=0; var n=words(ed.value); $('count').textContent=n.toLocaleString()+(n===1?' word':' words'); }
 var saveT=null, typingT=null;
-ed.addEventListener('input',function(){
+/* Reward pulse (a book bonus to try): a soft glow each time the page passes another 25 words.
+   Counts up from the most this page has reached, so deleting and retyping doesn't farm it. */
+var PULSE_EVERY=25, pulseBest=Math.floor(words(ed.value)/PULSE_EVERY);
+var pulseEl=document.createElement('div'); pulseEl.className='pulse'; pulseEl.setAttribute('aria-hidden','true'); document.body.appendChild(pulseEl);
+function rewardPulse(){
+  pulseEl.classList.remove('go'); void pulseEl.offsetWidth; pulseEl.classList.add('go');
+}
+function checkPulse(){
+  var n=Math.floor(words(ed.value)/PULSE_EVERY);
+  if(n>pulseBest){ pulseBest=n; if(S.pulse) rewardPulse(); }
+}
+function resetPulse(){ pulseBest=Math.floor(words(ed.value)/PULSE_EVERY); }
+ed.addEventListener('input',function(e){
   updCount(); dirtySinceClip=true;
+  if(e.inputType&&e.inputType.indexOf('insertFromPaste')===0) resetPulse(); else checkPulse();
   clearTimeout(saveT); saveT=setTimeout(function(){ save('draft',ed.value); save('dirty',true); },250);
   if(S.focus){ document.body.classList.add('typing'); }
 });
@@ -729,6 +749,7 @@ function renderLookPane(){
   }
   range('Text size',15,28,S.size,'px',function(v){ S.size=v; save('size',v); applyLook(); });
   range('Line length',480,960,S.measure,'px',function(v){ S.measure=v; save('measure',v); applyLook(); });
+  p.appendChild(sw('Reward pulse','A soft glow every 25 words. A book bonus, on for now to try.',S.pulse,function(v){ S.pulse=v; save('pulse',v); if(v) rewardPulse(); }));
   p.appendChild(sw('Hide the top bar while I write','Move the mouse to bring it back.',S.focus,function(v){ S.focus=v; save('focus',v); }));
 }
 function ago(t){
@@ -800,7 +821,7 @@ function wireErase(){
     ed.value=''; updCount(); dirtySinceClip=false;
     S.dests=defaults(); S.main=S.dests[0].id; S.recent=[]; S.told=false; S.opened=false;
     S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
-    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.silent=true; S.clear=true; S.legacy=false;
+    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.silent=true; S.clear=true; S.legacy=false;
     applyLook(); renderClipBtn(); closeCards();
     toast('Erased. Nothing from LYT Writer is left in this browser.','Undo',function(){ undoErase(snap); },8000);
   });
@@ -812,7 +833,7 @@ var THEMES=['play','paper','dark'], FONTS=['recursive','atkinson','familjen'], B
 function settingsObj(){
   return {v:1, dests:S.dests.map(function(d){ return {label:d.label,vault:d.vault,behavior:d.behavior,folder:d.folder,name:d.name,props:d.props,content:d.content}; }),
     main:Math.max(0,S.dests.indexOf(mainDest())), theme:S.theme, font:S.font, size:S.size, measure:S.measure,
-    focus:S.focus, silent:S.silent, clear:S.clear, legacy:S.legacy};
+    focus:S.focus, pulse:S.pulse, silent:S.silent, clear:S.clear, legacy:S.legacy};
 }
 function b64u(bytes){ var s='',i; for(i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function unb64u(str){ str=str.replace(/-/g,'+').replace(/_/g,'/'); while(str.length%4) str+='='; var s=atob(str), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
@@ -839,9 +860,9 @@ function cleanSettings(o){
   var mi=num(o.main,0,dests.length-1,0);
   return {dests:dests, main:dests[mi].id, theme:THEMES.indexOf(o.theme)>-1?o.theme:S.theme, font:FONTS.indexOf(o.font)>-1?o.font:S.font,
     size:num(o.size,15,28,S.size), measure:num(o.measure,480,960,S.measure),
-    focus:bool(o.focus,S.focus), silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
+    focus:bool(o.focus,S.focus), pulse:bool(o.pulse,S.pulse), silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
 }
-var SET_KEYS=['dests','main','theme','font','size','measure','focus','silent','clear','legacy'];
+var SET_KEYS=['dests','main','theme','font','size','measure','focus','pulse','silent','clear','legacy'];
 function applySettings(n){ SET_KEYS.forEach(function(k){ S[k]=n[k]; save(k,n[k]); }); applyLook(); renderClipBtn(); }
 function copySettingsLink(){
   encodeSettings(settingsObj()).then(function(code){
