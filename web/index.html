@@ -712,7 +712,12 @@ function editDest(id){
   openDest={}; openDest[id]=true;
   openSettings('clip');
   var box=document.querySelector('#paneClip .dest[data-id="'+id+'"]');
-  if(box){ box.scrollIntoView({block:'start'}); var f=box.querySelector('input[data-k=label]'); if(f) f.focus({preventScroll:true}); }
+  if(box){
+    /* land with the destination above it in view, so you can see where you are in the list */
+    var card=$('setCard'), prev=box.previousElementSibling;
+    if(prev) card.scrollTop+=prev.getBoundingClientRect().top-card.getBoundingClientRect().top-12; else card.scrollTop=0;
+    var f=box.querySelector('input[data-k=label]'); if(f) f.focus({preventScroll:true});
+  }
 }
 function renderClipPane(){
   var p=$('paneClip'); p.innerHTML='';
