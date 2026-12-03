@@ -283,7 +283,7 @@ var S={
 };
 if(!S.dests.length) S.dests=defaults();
 /* Dec 3: the old default name carried the time; files are named by date only */
-S.dests.forEach(function(d){ if(d.name==='{{date}} {{time}} Freewrite') d.name='{{date}} Freewrite'; });
+S.dests.forEach(function(d){ if(d.name==='{{date}} {{time}} Freewrite'){ d.name='{{date}} Freewrite'; save('dests',S.dests); } });
 if(!S.main || !S.dests.some(function(d){return d.id===S.main;})) S.main=S.dests[0].id;
 if(!S.theme) S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
 function persist(){ save('dests',S.dests); save('main',S.main); }
@@ -577,17 +577,24 @@ function renderClipPane(){
       '<div class="field"><label>Vault</label><input data-k="vault" value="'+esc(d.vault)+'" placeholder="The vault Obsidian last had open"><span class="hint">The vault’s name exactly as Obsidian shows it.</span></div>'+
       (isDaily?'<p class="hint">Goes to today’s daily note, using the folder and template set in Obsidian’s Daily notes plugin.</p>':
       '<div class="field"><label>Folder</label><input data-k="folder" class="mono" value="'+esc(d.folder)+'" placeholder="Vault root"></div>'+
-      '<div class="field"><label>'+(isNew?'Note name':'Note to add to')+'</label><input data-k="name" class="mono" value="'+esc(d.name)+'"></div>')+
+      '<div class="field"><label>'+(isNew?'Note name':'Note to add to')+'</label><input data-k="name" class="mono" value="'+esc(d.name)+'"><span class="hint mono" data-ex></span></div>')+
       (isNew?'<div class="field"><label>Properties</label><textarea data-k="props" spellcheck="false" placeholder="Leave empty for none">'+esc(d.props)+'</textarea></div>':'')+
       '<div class="field"><label>Content</label><textarea data-k="content" spellcheck="false">'+esc(d.content)+'</textarea></div>'+
       '<div class="row"><span class="quiet grow">'+(d.id===S.main?'This is the Clip button.':'')+'</span>'+
       (d.id===S.main?'':'<button class="linkbtn" data-act="main">Make it the Clip button</button>')+
       (S.dests.length>1?'<button class="danger" data-act="del">Delete</button>':'')+'</div>'+
       '</div>';
+    var exEl=box.querySelector('[data-ex]');
+    function showEx(){
+      if(!exEl) return;
+      var b=build(d,ed.value.trim()?ed.value:'Your first line');
+      exEl.textContent='e.g. '+(b.path?b.path.replace(/\/+$/,'')+'/':'')+b.shown+'.md';
+    }
+    showEx();
     box.querySelector('.dh').addEventListener('click',function(){ openDest[d.id]=!openDest[d.id]; box.classList.toggle('open'); });
     Array.prototype.forEach.call(box.querySelectorAll('[data-k]'),function(inp){
       inp.addEventListener('input',function(){ d[inp.dataset.k]=inp.value; persist(); renderClipBtn();
-        box.querySelector('.dh .dname').textContent=d.label; box.querySelector('.dh .dwhere').textContent=whereText(d); });
+        box.querySelector('.dh .dname').textContent=d.label; box.querySelector('.dh .dwhere').textContent=whereText(d); showEx(); });
       if(inp.dataset.k==='behavior') inp.addEventListener('change',function(){
         if(d.behavior!=='create'&&!d.name) d.name=d.behavior.indexOf('specific')>-1?'Freewrites':'';
         persist(); openDest[d.id]=true; renderClipPane(); });
