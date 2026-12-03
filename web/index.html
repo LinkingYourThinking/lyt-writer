@@ -85,7 +85,8 @@ body.typing header:focus-within{opacity:1}
 .clip{display:flex;align-items:stretch;margin:0 4px}
 .clip button{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700;height:34px}
 #clipBtn{border-radius:8px 0 0 8px;padding:0 12px;display:inline-flex;align-items:center;gap:5px;max-width:44vw}
-#clipBtn .dn{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clipBtn .dn{font-weight:500;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#clipBtn > span:first-child{white-space:nowrap;flex:none}
 #clipMore{border-radius:0 8px 8px 0;padding:0 7px;border-left:1px solid color-mix(in srgb,var(--accent-ink) 35%,var(--accent));display:inline-flex;align-items:center}
 .clip.one #clipBtn{border-radius:8px}
 .clip.one #clipMore{display:none}
@@ -143,12 +144,12 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 
 /* destination menu (the chevron) */
 #destMenu{width:min(300px,calc(100vw - 24px));gap:2px;padding:10px}
-.drow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;border-radius:8px;padding:7px 96px 7px 24px;text-align:left;width:100%}
+.drow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;border-radius:8px;padding:7px 40px 7px 24px;text-align:left;width:100%}
 .drow:hover{background:var(--band)}
 .drow .dtop{display:flex;align-items:baseline;gap:8px}
-.drow .dname{font-weight:700;color:var(--title)}
+.drow .dname{font-weight:700;color:var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.drow .dtop{max-width:100%}
 .drow .dwhere{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.drow .main{font-size:11px;color:var(--muted)}
 .mrow{position:relative}
 .sortlist{display:flex;flex-direction:column;gap:2px}
 #paneClip .sortlist{gap:12px}
@@ -159,9 +160,14 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .mrow,.dest > .dh{touch-action:none}
 .dragging{opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px;background:var(--bg);position:relative;z-index:2}
 body.sorting,body.sorting *{cursor:grabbing!important;user-select:none}
-.mrow .pin{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px 8px;font-size:12px;color:var(--muted);white-space:nowrap;visibility:hidden;border-radius:8px}
-.mrow:hover .pin,.mrow .pin:focus-visible{visibility:visible}
-.mrow .pin:hover{background:var(--bg);color:var(--ink)}
+.mhead{display:flex;justify-content:space-between;padding:2px 12px 4px 24px}
+/* Main: one radio per row on the right; filled is the Clip button, a click on another moves it there */
+.mrow .pin{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+.mrow .pin:hover{background:var(--bg)}
+.radio{width:16px;height:16px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--muted) 55%,transparent);display:block;position:relative;flex:none}
+.mrow:hover .radio{border-color:var(--muted)}
+.pin[aria-checked="true"] .radio{border-color:var(--accent)}
+.pin[aria-checked="true"] .radio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent)}
 .linkbtn{border:0;background:none;padding:6px 8px;font-size:12px;color:var(--accent);font-weight:600;text-align:left;border-radius:8px}
 .linkbtn:hover{background:var(--band)}
 
@@ -242,6 +248,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:0}
 
 @media (max-width:520px){
+  #clipBtn{max-width:calc(100vw - 250px)}
   .bonus{position:static;transform:none}
   header{padding:10px 12px;gap:10px}
   .brand .bn{display:none}
@@ -261,7 +268,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
   <span class="count num" id="count" aria-live="off">0 words</span>
   <div class="bonus">
   <button id="bookBtn" class="icon support" aria-label="Support the book" aria-expanded="false" aria-haspopup="dialog"><svg class="tri" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#03ae4b"/><stop offset="1" stop-color="#7cd2f6"/></linearGradient></defs><path d="M9 2.2 16.4 15.4H1.6Z" fill="url(#gg)" stroke="url(#gg)" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-    <div class="minis" role="group" aria-label="Book bonuses"><button class="mini" data-set="pulse" role="switch" aria-checked="false" aria-label="Reward pulse"><svg class="tri" width="10" height="10" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.2 16.4 15.4H1.6Z" fill="url(#gg)" stroke="url(#gg)" stroke-width="1.6" stroke-linejoin="round"/></svg></button></div>
+    <div class="minis" role="group" aria-label="Book bonuses"><button class="mini" data-set="pulse" role="switch" aria-checked="false" aria-label="Reward pulse"><svg class="tri" width="10" height="10" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 2.2 16.4 15.4H1.6Z" fill="#13b6e3" stroke="#13b6e3" stroke-width="1.6" stroke-linejoin="round"/></svg></button></div>
   </div>
   <div class="tools">
     <button id="newBtn" class="icon" aria-label="New page" aria-expanded="false" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
@@ -627,15 +634,15 @@ function reorderDests(ids){
 
 /* the chevron: every destination, one click clips there */
 function renderDestMenu(){
-  var m=$('destMenu'); m.innerHTML='<div class="eyebrow" style="padding:2px 8px 4px 24px">Clip to</div>';
+  var m=$('destMenu'); m.innerHTML='<div class="mhead"><span class="eyebrow">Clip to</span><span class="eyebrow">Main</span></div>';
   var list=document.createElement('div'); list.className='sortlist'; m.appendChild(list);
   S.dests.forEach(function(d){
     var r=document.createElement('div'); r.className='mrow'; r.dataset.id=d.id;
     r.innerHTML='<svg class="grip" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></svg><button class="drow" role="menuitem"><span class="dtop"><span class="dname">'+esc(d.label)+'</span>'+
-      (d.id===S.main?'<span class="main">Main</span>':'')+'</span><span class="dwhere">'+esc(whereText(d))+'</span></button>'+
-      (d.id===S.main?'':'<button class="pin" aria-label="Make '+esc(d.label)+' the main button">Make main</button>');
+      '</span><span class="dwhere">'+esc(whereText(d))+'</span></button>'+
+      '<button class="pin" role="radio" aria-checked="'+(d.id===S.main)+'" aria-label="Make '+esc(d.label)+' the Clip button"><span class="radio"></span></button>';
     r.querySelector('.drow').addEventListener('click',function(){ clip(d); });
-    var p=r.querySelector('.pin'); if(p) p.addEventListener('click',function(){ S.main=d.id; persist(); renderAll(); showCard($('destMenu'),$('clipMore')); });
+    var p=r.querySelector('.pin'); p.addEventListener('click',function(){ if(S.main===d.id) return; S.main=d.id; persist(); renderAll(); showCard($('destMenu'),$('clipMore')); });
     list.appendChild(r);
   });
   sortable(list,'.mrow',null,reorderDests);
