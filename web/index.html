@@ -107,6 +107,22 @@ main{flex:1;display:flex;justify-content:center;min-height:0}
 .card.open{display:flex}
 #newCard{width:min(320px,calc(100vw - 24px));gap:8px}
 #linkCard{width:min(400px,calc(100vw - 24px))}
+/* Support the book: Maya's green triangle, pointing up; on hover it turns to point right, a play button */
+.support{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:1}
+.support .tri{transition:transform .28s cubic-bezier(.3,.7,.2,1)}
+.support:hover .tri,.support[aria-expanded="true"] .tri,.support:focus-visible .tri{transform:rotate(90deg)}
+#bookCard{width:min(340px,calc(100vw - 24px));gap:10px}
+#bookCard .brow{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;border-radius:8px;padding:9px 8px;text-align:left;margin:0 -8px;width:calc(100% + 16px)}
+#bookCard .brow:hover{background:var(--band)}
+#bookCard .brow .bt{flex:1;min-width:0}
+#bookCard .brow .bn{display:block;font-weight:700;color:var(--title)}
+#bookCard .brow .bs{display:block;font-size:12px;color:var(--muted)}
+#bookCard .back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 6px 4px 2px;margin-left:-4px;font-size:12px;font-weight:600;color:var(--muted);border-radius:8px;align-self:flex-start}
+#bookCard .back:hover{background:var(--band);color:var(--ink)}
+#bookCard .stores{display:flex;flex-direction:column;gap:2px}
+#bookCard .stores a{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px;margin:0 -8px;border-radius:8px;color:var(--title);font-weight:600;text-decoration:none}
+#bookCard .stores a:hover{background:var(--band)}
+#bookCard .stores a span{font-size:12px;font-weight:400;color:var(--muted)}
 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .ghostbtn{border-color:transparent;background:none;color:var(--muted);font-weight:600}
 .ghostbtn:hover{background:var(--band);color:var(--ink)}
@@ -212,6 +228,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline;padding:0}
 
 @media (max-width:520px){
+  .support{position:static;transform:none}
   header{padding:10px 12px;gap:10px}
   .brand .bn{display:none}
   .count{display:none}
@@ -228,6 +245,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
     <svg width="11" height="11" viewBox="0 0 11 11"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ed3982"/><stop offset="1" stop-color="#ffcf34"/></linearGradient></defs><rect width="11" height="11" fill="url(#gm)"/></svg>
   </span><span class="bn">LYT Writer</span></div>
   <span class="count num" id="count" aria-live="off">0 words</span>
+  <button id="bookBtn" class="icon support" aria-label="Support the book" aria-expanded="false" aria-haspopup="dialog"><svg class="tri" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#03ae4b"/><stop offset="1" stop-color="#7cd2f6"/></linearGradient></defs><path d="M9 2.2 16.4 15.4H1.6Z" fill="url(#gg)" stroke="url(#gg)" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
   <div class="tools">
     <button id="newBtn" class="icon" aria-label="New page" aria-expanded="false" aria-haspopup="dialog"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg></button>
     <div class="clip" id="clipGroup">
@@ -244,6 +262,7 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
 
 <div id="newCard" class="card" role="dialog" aria-label="Start a new page"></div>
 <div id="linkCard" class="card" role="dialog" aria-label="Use these settings"></div>
+<div id="bookCard" class="card" role="dialog" aria-label="Support the book"></div>
 
 <div id="setCard" class="card" role="dialog" aria-label="Settings">
   <div class="tabs" role="tablist">
@@ -518,14 +537,14 @@ function showCard(el,btn){
   openCard=el; if(btn) btn.setAttribute('aria-expanded','true');
 }
 function closeCards(){
-  ['destMenu','setCard','newCard','linkCard'].forEach(function(id){ $(id).classList.remove('open','shown'); });
-  $('clipMore').setAttribute('aria-expanded','false'); $('newBtn').setAttribute('aria-expanded','false'); $('setBtn').setAttribute('aria-expanded','false');
+  ['destMenu','setCard','newCard','linkCard','bookCard'].forEach(function(id){ $(id).classList.remove('open','shown'); });
+  $('clipMore').setAttribute('aria-expanded','false'); $('bookBtn').setAttribute('aria-expanded','false'); $('newBtn').setAttribute('aria-expanded','false'); $('setBtn').setAttribute('aria-expanded','false');
   $('setBtn').classList.remove('on'); openCard=null;
 }
 document.addEventListener('mousedown',function(e){
   if(!openCard) return;
   if(openCard.contains(e.target)) return;
-  if(e.target.closest('#clipMore,#setBtn,#newBtn')) return;
+  if(e.target.closest('#clipMore,#setBtn,#newBtn,#bookBtn')) return;
   closeCards();
 });
 document.addEventListener('keydown',function(e){
@@ -879,6 +898,49 @@ $('newBtn').addEventListener('click',function(){
   showCard(c,$('newBtn'));
   var w=c.offsetWidth; c.style.left=Math.max(12,Math.min(window.innerWidth-w-12,r.right-w))+'px';
   c.querySelector('[data-a=yes]').focus();
+});
+
+
+/* ---------- Support the book ---------- */
+/* Store links search by the book's title and author; swap in exact product links when they're final. */
+var BOOK_Q='Linking%20Your%20Thinking%20Nick%20Milo';
+var STORES=[
+  ['Amazon','https://www.amazon.com/s?k='+BOOK_Q],
+  ['Barnes & Noble','https://www.barnesandnoble.com/s/'+BOOK_Q],
+  ['Bookshop.org','https://bookshop.org/search?keywords='+BOOK_Q],
+  ['Audible','https://www.audible.com/pd/B0HNJ9QVVC']
+];
+var REVIEWS=[
+  ['Amazon','https://www.amazon.com/s?k='+BOOK_Q],
+  ['Goodreads','https://www.goodreads.com/search?q='+BOOK_Q]
+];
+var CHEV_L='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+var EXT='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+function storeList(list){
+  return '<div class="stores">'+list.map(function(x){ return '<a href="'+x[1]+'" target="_blank" rel="noopener">'+esc(x[0])+'<span>'+EXT+'</span></a>'; }).join('')+'</div>';
+}
+function bookPage(page){
+  var c=$('bookCard');
+  if(page==='buy'){
+    c.innerHTML='<button class="back" data-p="main">'+CHEV_L+'Support the book</button><h2>Buy the book</h2>'+
+      '<p class="hint">Pick the store you like. Hardcover, ebook or audiobook, in any country. Your page stays here while you shop.</p>'+storeList(STORES);
+  } else if(page==='review'){
+    c.innerHTML='<button class="back" data-p="main">'+CHEV_L+'Support the book</button><h2>Review the book</h2>'+
+      '<p class="hint">Already bought the book? Consider reviewing it on Amazon and Goodreads. A few honest lines help other readers find it.</p>'+storeList(REVIEWS);
+  } else {
+    c.innerHTML='<h2>Support the book</h2><p class="hint">Readers of <em>Linking Your Thinking</em> unlock extra fonts and themes.</p>'+
+      '<div><button class="brow" data-p="buy"><span class="bt"><span class="bn">Buy</span><span class="bs">Every format, any store</span></span>'+CHEV_R+'</button>'+
+      '<button class="brow" data-p="review"><span class="bt"><span class="bn">Review</span><span class="bs">Already read it? Leave a few words</span></span>'+CHEV_R+'</button></div>';
+  }
+  Array.prototype.forEach.call(c.querySelectorAll('[data-p]'),function(b){ b.addEventListener('click',function(){ bookPage(b.dataset.p); }); });
+  var f=c.querySelector('[data-p]'); if(f&&page!=='main') c.querySelector('.back').focus();
+}
+$('bookBtn').addEventListener('click',function(){
+  if(openCard===$('bookCard')){ closeCards(); return; }
+  var c=$('bookCard'); bookPage('main');
+  showCard(c,$('bookBtn'));
+  var r=$('bookBtn').getBoundingClientRect(), w=c.offsetWidth;
+  c.style.right='auto'; c.style.left=Math.max(12,Math.min(window.innerWidth-w-12,r.left+r.width/2-w/2))+'px';
 });
 
 /* ---------- toast ---------- */
