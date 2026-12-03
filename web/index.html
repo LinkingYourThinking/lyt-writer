@@ -158,7 +158,9 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .mrow:hover .grip,.dest > .dh:hover .grip{opacity:.7}
 .dest > .dh .grip{margin-left:4px}
 .mrow,.dest > .dh{touch-action:none}
-.dragging{opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px;background:var(--bg);position:relative;z-index:2}
+/* the lifted row, as the Linear Calendar's lifted chip: shadow, accent outline, solid page color */
+.lifting{position:relative;z-index:5;box-shadow:0 6px 16px rgba(0,0,0,.18);outline:2px solid var(--accent);outline-offset:1px;background:var(--bg);border-radius:8px}
+.mrow.lifting .grip{opacity:.7}
 body.sorting,body.sorting *{cursor:grabbing!important;user-select:none}
 .mhead{display:flex;justify-content:space-between;padding:2px 12px 4px 24px}
 /* Main: one radio per row on the right; filled is the Clip button, a click on another moves it there */
@@ -602,34 +604,45 @@ document.addEventListener('keydown',function(e){
   if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){ e.preventDefault(); clip(mainDest()); }
 });
 
-/* drag to reorder: the row moves with the pointer; a drag never counts as a click */
+/* drag to reorder, ported from the LYT Linear Calendar's category chips (ui.js, Nov 30):
+   the lifted row follows the pointer, the others glide out of its way (.16s), and a drop
+   settles it where it landed. A drag never counts as a click. */
 function sortable(list,rowSel,handleSel,onOrder){
   list.addEventListener('pointerdown',function(e){
     if(e.button!==0) return;
     var row=e.target.closest(rowSel); if(!row||!list.contains(row)) return;
     if(handleSel&&!e.target.closest(handleSel)) return;
     if(e.target.closest('.pin,.edit,input,textarea,select,.danger,.linkbtn')) return;
-    var y0=e.clientY, dragging=false, moved=false;
+    var r0=row.getBoundingClientRect(), D={x:e.clientX,y:e.clientY,gy:e.clientY-r0.top,on:false,moved:false};
+    function rows(){ return [].slice.call(list.querySelectorAll(rowSel)); }
     function move(ev){
-      if(!dragging){ if(Math.abs(ev.clientY-y0)<6) return; dragging=true; row.classList.add('dragging'); document.body.classList.add('sorting'); }
+      if(!D.on){ if(Math.abs(ev.clientX-D.x)<4&&Math.abs(ev.clientY-D.y)<4) return; D.on=true; row.classList.add('lifting'); document.body.classList.add('sorting'); }
       ev.preventDefault();
-      var rows=[].slice.call(list.querySelectorAll(rowSel));
-      for(var i=0;i<rows.length;i++){
-        var r=rows[i]; if(r===row) continue; var b=r.getBoundingClientRect();
-        if(ev.clientY>b.top&&ev.clientY<b.bottom){
-          var target=ev.clientY>b.top+b.height/2?r.nextSibling:r;
-          if(target!==row&&target!==row.nextSibling){ list.insertBefore(row,target); moved=true; }
-          break;
-        }
+      var others=rows().filter(function(k){ return k!==row; });
+      var idx=others.filter(function(k){ var r=k.getBoundingClientRect(); return r.top+r.height/2<ev.clientY; }).length;
+      var cur=rows().indexOf(row);
+      if(idx!==cur){
+        var before=others.map(function(k){ return k.getBoundingClientRect().top; });
+        if(idx>=others.length) others[others.length-1].after(row); else others[idx].before(row);
+        D.moved=true;
+        others.forEach(function(k,i){ var dy=before[i]-k.getBoundingClientRect().top; if(!dy) return;
+          k.style.transition='none'; k.style.transform='translateY('+dy+'px)'; k.getBoundingClientRect();
+          k.style.transition='transform .16s ease'; k.style.transform=''; });
       }
+      row.style.transform='none'; var r=row.getBoundingClientRect();
+      row.style.transform='translateY('+(ev.clientY-D.gy-r.top)+'px)';
     }
     function up(){
       document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); document.removeEventListener('pointercancel',up);
-      if(!dragging) return;
-      row.classList.remove('dragging'); document.body.classList.remove('sorting');
+      if(!D.on) return;
+      var r=row.getBoundingClientRect(); row.style.transform='none'; var dy=r.top-row.getBoundingClientRect().top;
+      row.classList.remove('lifting'); document.body.classList.remove('sorting');
+      row.style.transition='none'; row.style.transform='translateY('+dy+'px)'; row.getBoundingClientRect();
+      row.style.transition='transform .16s ease'; row.style.transform='';
+      setTimeout(function(){ row.style.transition=''; },200);
       var eat=function(ev){ ev.stopPropagation(); ev.preventDefault(); };
       document.addEventListener('click',eat,true); setTimeout(function(){ document.removeEventListener('click',eat,true); },0);
-      if(moved) onOrder([].slice.call(list.querySelectorAll(rowSel)).map(function(r){ return r.dataset.id; }));
+      if(D.moved) onOrder(rows().map(function(k){ return k.dataset.id; }));
     }
     document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); document.addEventListener('pointercancel',up);
   });
