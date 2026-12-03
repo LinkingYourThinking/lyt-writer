@@ -778,7 +778,7 @@ function renderClipPane(){
   p.appendChild(add);
   var g=document.createElement('div'); g.className='sec'; g.style.cssText='display:flex;flex-direction:column;gap:10px';
   g.appendChild(sw('Clear the page after a clip','Undo stays in the message, and every clip is kept in Recent.',S.clear,function(v){ S.clear=v; save('clear',v); }));
-  g.appendChild(sw('Don’t open the note','Obsidian saves it without opening it.',S.silent,function(v){ S.silent=v; save('silent',v); }));
+  g.appendChild(sw('Open the note after a clip','Obsidian shows the clipped note. Off: it saves the note quietly.',!S.silent,function(v){ S.silent=!v; save('silent',!v); }));
   p.appendChild(g);
   var sl=document.createElement('div'); sl.className='sec field';
   sl.innerHTML='<span class="eyebrow">Settings link</span><p class="hint">One link that carries these destinations and your look, not your writing. Bookmark it or keep it in a note, so that whenever you open up LYT Writer, you can easily paste in your settings (your export settings, obsidian vault name, your themes, and the rest of your LYT Writer settings).</p>';
