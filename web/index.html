@@ -316,7 +316,8 @@ document.addEventListener('mousemove',function(e){
   if(Math.abs(e.movementX)+Math.abs(e.movementY)<3) return;
   document.body.classList.remove('typing');
 });
-window.addEventListener('beforeunload',function(){ save('draft',ed.value); });
+var noUnloadSave=false;
+window.addEventListener('beforeunload',function(){ if(!noUnloadSave) save('draft',ed.value); });
 
 /* ---------- variables ---------- */
 function pad(n){ return (n<10?'0':'')+n; }
@@ -655,14 +656,36 @@ function renderRecentPane(){
 function renderAboutPane(){
   $('paneAbout').innerHTML=
     '<h2>LYT Writer</h2>'+
-    '<p>A blank page for freewriting. When you’re done, Clip sends it into your Obsidian vault, where and how you set it up.</p>'+
-    '<div class="sec field"><span class="eyebrow">Where your words live</span><p class="hint">Only in this browser until you clip. Nothing is sent anywhere else. Clearing this site’s data clears the page and Recent.</p></div>'+
+    '<p>A blank page for freewriting. When you’re done, Clip sends it into your Obsidian vault, exactly where and how you set it up.</p>'+
+    '<div class="sec field"><span class="eyebrow">Where your words live</span><p class="hint">Only in this browser, on this device, until you clip. Nothing is sent anywhere else. LYT Writer keeps your page, Recent and your settings here; Erase removes all of it.</p><button class="danger" id="eraseBtn" style="align-self:flex-start;margin-left:-6px">Erase everything in this browser</button></div>'+
     '<div class="sec field"><span class="eyebrow">How a clip works</span><p class="hint">Clip copies the note to your clipboard and asks Obsidian, through an <span class="mono">obsidian://</span> link, to make it. Obsidian has to be installed on this device. The first time, your browser asks to open Obsidian; tick “Always allow” and every clip after that is one click. Your clipboard then holds the clipped note.</p></div>'+
     '<div class="sec field"><span class="eyebrow">Keys</span><p class="hint"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> + <kbd>Enter</kbd> clips to the Clip button’s destination. <kbd>Esc</kbd> closes a card.</p></div>'+
     '<div class="sec field"><span class="eyebrow">Credit</span><p class="hint">The clip handoff is adapted from <a href="https://github.com/obsidianmd/obsidian-clipper" target="_blank" rel="noopener">Obsidian Web Clipper</a>, © 2024 Obsidian, MIT License. LYT Writer is not made by or affiliated with Obsidian.</p></div>'+
     '<p class="quiet">From <a href="https://www.linkingyourthinking.com" target="_blank" rel="noopener">Linking Your Thinking</a>.</p>';
 }
-function renderSettings(){ renderClipPane(); renderLookPane(); renderRecentPane(); renderAboutPane(); }
+function renderSettings(){ renderClipPane(); renderLookPane(); renderRecentPane(); renderAboutPane(); wireErase(); }
+
+/* Erase: a second click confirms (no browser dialogs); Undo puts it all back */
+function wireErase(){
+  var b=$('eraseBtn'), armed=false, t=null;
+  if(!b) return;
+  b.addEventListener('click',function(){
+    if(!armed){ armed=true; b.textContent='Click again to erase your page, Recent and settings';
+      t=setTimeout(function(){ armed=false; b.textContent='Erase everything in this browser'; },4000); return; }
+    clearTimeout(t);
+    var snap={};
+    try{ for(var i=localStorage.length-1;i>=0;i--){ var k=localStorage.key(i); if(k&&k.indexOf(K)===0){ snap[k]=localStorage.getItem(k); localStorage.removeItem(k); } } }catch(e){}
+    ed.value=''; updCount(); dirtySinceClip=false;
+    S.dests=defaults(); S.main=S.dests[0].id; S.recent=[]; S.told=false; S.opened=false;
+    S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
+    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.silent=true; S.clear=true; S.legacy=false;
+    applyLook(); renderClipBtn(); closeCards();
+    toast('Erased. Nothing from LYT Writer is left in this browser.','Undo',function(){
+      try{ Object.keys(snap).forEach(function(k){ localStorage.setItem(k,snap[k]); }); }catch(e){}
+      noUnloadSave=true; clearTimeout(saveT); location.reload();
+    },8000);
+  });
+}
 function renderAll(){ renderClipBtn(); if(openCard===$('setCard')) renderClipPane(); if(openCard===$('destMenu')) renderDestMenu(); }
 
 /* ---------- new page ---------- */

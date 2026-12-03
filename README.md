@@ -1,6 +1,6 @@
 # LYT Writer
 
-A blank page for freewriting, from Linking Your Thinking. When you're done, **Clip** sends the page into your Obsidian vault, where and how you set it up, in one click.
+A blank page for freewriting, from Linking Your Thinking. When you're done, **Clip** sends the page into your Obsidian vault, exactly where and how you set it up, in one click.
 
 Live at [lytwriter.com](https://lytwriter.com) (pre-launch, not indexed).
 
