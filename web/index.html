@@ -143,8 +143,8 @@ button.primary{background:var(--accent);color:var(--accent-ink);border-color:var
 .card a{color:var(--accent)}
 
 /* destination menu (the chevron) */
-#destMenu{width:min(300px,calc(100vw - 24px));gap:2px;padding:10px}
-.drow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;border-radius:8px;padding:7px 40px 7px 24px;text-align:left;width:100%}
+#destMenu{width:min(320px,calc(100vw - 24px));gap:2px;padding:10px}
+.drow{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:none;border-radius:8px;padding:7px 84px 7px 24px;text-align:left;width:100%}
 .drow:hover{background:var(--band)}
 .drow .dtop{display:flex;align-items:baseline;gap:8px}
 .drow .dname{font-weight:700;color:var(--title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -164,6 +164,10 @@ body.sorting,body.sorting *{cursor:grabbing!important;user-select:none}
 /* Main: one radio per row on the right; filled is the Clip button, a click on another moves it there */
 .mrow .pin{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;width:32px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
 .mrow .pin:hover{background:var(--bg)}
+/* edit: a quiet word beside the radio, on hover, so editing never clips by accident */
+.mrow .edit{position:absolute;right:38px;top:50%;transform:translateY(-50%);border:0;background:none;padding:3px 6px;font-size:12px;color:var(--muted);border-radius:8px;visibility:hidden}
+.mrow:hover .edit,.mrow .edit:focus-visible{visibility:visible}
+.mrow .edit:hover{background:var(--bg);color:var(--ink)}
 .radio{width:16px;height:16px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--muted) 55%,transparent);display:block;position:relative;flex:none}
 .mrow:hover .radio{border-color:var(--muted)}
 .pin[aria-checked="true"] .radio{border-color:var(--accent)}
@@ -604,7 +608,7 @@ function sortable(list,rowSel,handleSel,onOrder){
     if(e.button!==0) return;
     var row=e.target.closest(rowSel); if(!row||!list.contains(row)) return;
     if(handleSel&&!e.target.closest(handleSel)) return;
-    if(e.target.closest('.pin,input,textarea,select,.danger,.linkbtn')) return;
+    if(e.target.closest('.pin,.edit,input,textarea,select,.danger,.linkbtn')) return;
     var y0=e.clientY, dragging=false, moved=false;
     function move(ev){
       if(!dragging){ if(Math.abs(ev.clientY-y0)<6) return; dragging=true; row.classList.add('dragging'); document.body.classList.add('sorting'); }
@@ -637,14 +641,16 @@ function reorderDests(ids){
 
 /* the chevron: every destination, one click clips there */
 function renderDestMenu(){
-  var m=$('destMenu'); m.innerHTML='<div class="mhead"><span class="eyebrow">Clip to</span><span class="eyebrow">Main</span></div>';
+  var m=$('destMenu'); m.innerHTML='<div class="mhead"><span class="eyebrow">Clip to</span><span class="eyebrow">Primary</span></div>';
   var list=document.createElement('div'); list.className='sortlist'; m.appendChild(list);
   S.dests.forEach(function(d){
     var r=document.createElement('div'); r.className='mrow'; r.dataset.id=d.id;
     r.innerHTML='<svg class="grip" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></svg><button class="drow" role="menuitem"><span class="dtop"><span class="dname">'+esc(d.label)+'</span>'+
       '</span><span class="dwhere">'+esc(whereText(d))+'</span></button>'+
+      '<button class="edit" aria-label="Edit '+esc(d.label)+'">edit</button>'+
       '<button class="pin" role="radio" aria-checked="'+(d.id===S.main)+'" aria-label="Make '+esc(d.label)+' the Clip button"><span class="radio"></span></button>';
     r.querySelector('.drow').addEventListener('click',function(){ clip(d); });
+    r.querySelector('.edit').addEventListener('click',function(){ editDest(d.id); });
     var p=r.querySelector('.pin'); p.addEventListener('click',function(){ if(S.main===d.id) return; S.main=d.id; persist(); renderAll(); showCard($('destMenu'),$('clipMore')); });
     list.appendChild(r);
   });
@@ -689,10 +695,16 @@ function chips(opts,val,cb){
   return c;
 }
 var openDest={};
+function editDest(id){
+  openDest={}; openDest[id]=true;
+  openSettings('clip');
+  var box=document.querySelector('#paneClip .dest[data-id="'+id+'"]');
+  if(box){ box.scrollIntoView({block:'start'}); var f=box.querySelector('input[data-k=label]'); if(f) f.focus({preventScroll:true}); }
+}
 function renderClipPane(){
   var p=$('paneClip'); p.innerHTML='';
   var intro=document.createElement('p'); intro.className='hint';
-  intro.innerHTML='Where your page goes. The main one is the Clip button; the chevron beside it lists the rest. Use <span class="mono">{{date}}</span>, <span class="mono">{{time}}</span>, <span class="mono">{{title}}</span> (your first line), <span class="mono">{{words}}</span> and <span class="mono">{{text}}</span> in any field.';
+  intro.innerHTML='Where your page goes. The primary one is the Clip button; the chevron beside it lists the rest. Use <span class="mono">{{date}}</span>, <span class="mono">{{time}}</span>, <span class="mono">{{title}}</span> (your first line), <span class="mono">{{words}}</span> and <span class="mono">{{text}}</span> in any field.';
   p.appendChild(intro);
   var dl=document.createElement('div'); dl.className='sortlist'; p.appendChild(dl);
   S.dests.forEach(function(d){
@@ -708,8 +720,8 @@ function renderClipPane(){
       '<div class="field"><label>'+(isNew?'Note name':'Note to add to')+'</label><input data-k="name" class="mono" value="'+esc(d.name)+'"><span class="ex" data-ex></span></div>')+
       (isNew?'<div class="field"><label>Properties</label><textarea data-k="props" spellcheck="false" placeholder="Leave empty for none">'+esc(d.props)+'</textarea></div>':'')+
       '<div class="field"><label>Content</label><textarea data-k="content" spellcheck="false">'+esc(d.content)+'</textarea></div>'+
-      '<div class="row"><span class="quiet grow">'+(d.id===S.main?'This is the Clip button.':'')+'</span>'+
-      (d.id===S.main?'':'<button class="linkbtn" data-act="main">Make it the Clip button</button>')+
+      '<div class="row"><span class="quiet grow">'+(d.id===S.main?'Primary: this is the Clip button.':'')+'</span>'+
+      (d.id===S.main?'':'<button class="linkbtn" data-act="main">Make it primary</button>')+
       (S.dests.length>1?'<button class="danger" data-act="del">Delete</button>':'')+'</div>'+
       '</div>';
     var exEl=box.querySelector('[data-ex]');
