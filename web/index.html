@@ -516,10 +516,13 @@ function build(dest,text){
   return {file:file, name:name, path:(dest.folder||'').replace(/^\/+/,''), shown:name?sanitizeFileName(name):'daily note'};
 }
 function whereText(d){
-  if(d.behavior.indexOf('daily')>-1) return d.behavior==='append-daily'?'Daily note, bottom':'Daily note, top';
-  var f=(d.folder||'').replace(/\/+$/,'');
-  if(d.behavior==='create') return (f?f+'/':'Vault root')+' · new note';
-  return (f?f+'/':'')+(d.name||'a note')+(d.behavior==='append-specific'?' · bottom':' · top');
+  function crumbs(x){ x=(x||'').replace(/^\/+|\/+$/g,''); return x?x.split('/').join(' / '):''; }
+  if(d.behavior==='append-daily') return 'Bottom of daily note';
+  if(d.behavior==='prepend-daily') return 'Top of daily note';
+  var f=crumbs(d.folder);
+  if(d.behavior==='create') return 'New note in '+(f||'vault root');
+  var n=(f?f+' / ':'')+(d.name||'a note');
+  return (d.behavior==='append-specific'?'Bottom of ':'Top of ')+n;
 }
 
 var lastClip=null;
