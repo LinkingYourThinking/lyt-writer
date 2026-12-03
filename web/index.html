@@ -138,6 +138,11 @@ main{flex:1;display:flex;justify-content:center;min-height:0}
 .field textarea{min-height:64px;field-sizing:content;max-height:240px;resize:vertical;line-height:1.45;font-size:13px}
 [data-font="recursive"] .field textarea,[data-font="recursive"] .mono{font-variation-settings:'CASL' .4,'MONO' 1}
 .hint{font-size:11.5px;color:var(--muted);line-height:1.45}
+/* the rendered note name: folder quiet, name in ink, the extension barely there */
+.ex{font-size:12.5px;line-height:1.4;padding:1px 2px;overflow-wrap:anywhere}
+.ex .exf{color:var(--muted)}
+.ex .exn{color:var(--title);font-weight:600}
+.ex .exm{color:var(--muted);opacity:.5}
 .chips{display:flex;flex-wrap:wrap;gap:0}
 .chips button{border-radius:0;margin-left:-1px;padding:5px 10px;font-size:13px}
 .chips button:first-child{border-radius:8px 0 0 8px;margin-left:0}
@@ -577,7 +582,7 @@ function renderClipPane(){
       '<div class="field"><label>Vault</label><input data-k="vault" value="'+esc(d.vault)+'" placeholder="The vault Obsidian last had open"><span class="hint">The vault’s name exactly as Obsidian shows it.</span></div>'+
       (isDaily?'<p class="hint">Goes to today’s daily note, using the folder and template set in Obsidian’s Daily notes plugin.</p>':
       '<div class="field"><label>Folder</label><input data-k="folder" class="mono" value="'+esc(d.folder)+'" placeholder="Vault root"></div>'+
-      '<div class="field"><label>'+(isNew?'Note name':'Note to add to')+'</label><input data-k="name" class="mono" value="'+esc(d.name)+'"><span class="hint mono" data-ex></span></div>')+
+      '<div class="field"><label>'+(isNew?'Note name':'Note to add to')+'</label><input data-k="name" class="mono" value="'+esc(d.name)+'"><span class="ex" data-ex></span></div>')+
       (isNew?'<div class="field"><label>Properties</label><textarea data-k="props" spellcheck="false" placeholder="Leave empty for none">'+esc(d.props)+'</textarea></div>':'')+
       '<div class="field"><label>Content</label><textarea data-k="content" spellcheck="false">'+esc(d.content)+'</textarea></div>'+
       '<div class="row"><span class="quiet grow">'+(d.id===S.main?'This is the Clip button.':'')+'</span>'+
@@ -588,7 +593,8 @@ function renderClipPane(){
     function showEx(){
       if(!exEl) return;
       var b=build(d,ed.value.trim()?ed.value:'Your first line');
-      exEl.textContent='e.g. '+(b.path?b.path.replace(/\/+$/,'')+'/':'')+b.shown+'.md';
+      var f=b.path.replace(/\/+$/,'');
+      exEl.innerHTML='<span class="exf">'+(f?esc(f.split('/').join(' / ')):'Vault root')+' /</span> <span class="exn">'+esc(b.shown)+'</span><span class="exm">.md</span>';
     }
     showEx();
     box.querySelector('.dh').addEventListener('click',function(){ openDest[d.id]=!openDest[d.id]; box.classList.toggle('open'); });
