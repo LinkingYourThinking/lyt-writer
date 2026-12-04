@@ -241,6 +241,11 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .dest > .dh{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:9px 10px;text-align:left;border-radius:8px}
 .dest > .dh:hover{background:var(--band)}
 .dest > .dh svg{transition:transform .15s}
+.fmts{margin-top:2px}
+.fpre{display:flex;flex-direction:column;gap:0;margin-top:2px}
+.fpre button{display:flex;justify-content:space-between;gap:12px;border:0;background:none;border-radius:8px;padding:5px 6px;margin:0 -6px;text-align:left;font-size:12.5px}
+.fpre button:hover{background:var(--band)}
+.fpre button span:last-child{color:var(--muted)}
 .dest.open > .dh svg{transform:rotate(90deg)}
 .dest .dh .dname{font-weight:700;color:var(--title)}
 .dest .dh .dwhere{margin-left:auto;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}
@@ -362,7 +367,7 @@ function uid(){ return Math.random().toString(36).slice(2,9); }
 /* Nick's own four destinations (Dec 3) are everyone's starting point. Vault left blank: Obsidian's last-open vault. */
 var DEFAULT_PRIMARY=2;
 function defaults(){
-  var lyt='up:\nrelated:\ncreated: "{{date}}"\ncollections:';
+  var lyt='up:\nrelated:\ncreated: "{{date:YYYY-MM-DD}}"\ncollections:';
   return [
     {id:uid(), label:'+', vault:'', behavior:'create', folder:'+', name:'{{date}} Freewrite', props:lyt, content:'{{text}}'},
     {id:uid(), label:'Calendar/Days', vault:'', behavior:'create', folder:'Calendar/Days', name:'{{date}} Freewrite', props:lyt, content:'{{text}}'},
@@ -381,6 +386,8 @@ var S={
   focus: load('focus',true),
   pulse: load('pulse',true),
   clock: load('clock','12'),
+  dateFmt: load('dateFmt',''),
+  timeFmt: load('timeFmt',''),
   silent: load('silent',false),
   clear: load('clear',true),
   legacy: load('legacy',false),
@@ -443,22 +450,49 @@ window.addEventListener('beforeunload',function(){ if(!noUnloadSave) save('draft
 
 /* ---------- variables ---------- */
 function pad(n){ return (n<10?'0':'')+n; }
+/* Moment.js-style date tokens, the ones Obsidian uses (YYYY-MM-DD, dddd, h:mm A…), done here in a few lines
+   rather than loading Moment. [brackets] keep words as they are. */
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function ordinal(n){ var s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+function formatDate(d,f){
+  return String(f).replace(/\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|Do|DD|D|dddd|ddd|dd|d|HH|H|hh|h|mm|m|ss|s|A|a/g,function(t,lit){
+    if(lit!==undefined) return lit;
+    var h=d.getHours(), h12=h%12||12;
+    switch(t){
+      case 'YYYY': return String(d.getFullYear()); case 'YY': return String(d.getFullYear()).slice(-2);
+      case 'MMMM': return MONTHS[d.getMonth()]; case 'MMM': return MONTHS[d.getMonth()].slice(0,3);
+      case 'MM': return pad(d.getMonth()+1); case 'M': return String(d.getMonth()+1);
+      case 'Do': return ordinal(d.getDate()); case 'DD': return pad(d.getDate()); case 'D': return String(d.getDate());
+      case 'dddd': return DAYS[d.getDay()]; case 'ddd': return DAYS[d.getDay()].slice(0,3); case 'dd': return DAYS[d.getDay()].slice(0,2); case 'd': return String(d.getDay());
+      case 'HH': return pad(h); case 'H': return String(h); case 'hh': return pad(h12); case 'h': return String(h12);
+      case 'mm': return pad(d.getMinutes()); case 'm': return String(d.getMinutes());
+      case 'ss': return pad(d.getSeconds()); case 's': return String(d.getSeconds());
+      case 'A': return h<12?'AM':'PM'; case 'a': return h<12?'am':'pm';
+    }
+    return t;
+  });
+}
+function dateFmt(){ return S.dateFmt||'YYYY-MM-DD'; }
+function timeFmt(){ return S.timeFmt||(S.clock==='24'?'HH:mm':'h:mm A'); }
 function vars(text){
   var d=new Date(), first=(text.split('\n').find(function(l){ return l.trim(); })||'').replace(/^#+\s*/,'').trim();
   return {
-    date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),
-    time:clockTime(d),
+    now:d,
+    date:formatDate(d,dateFmt()),
+    time:formatDate(d,timeFmt()),
     title:first.slice(0,80),
     words:String(words(text)),
     text:text
   };
 }
-/* {{time}}: 12-hour by default (6:47 PM); 24-hour (18:47) is a choice in Settings, Clip */
-function clockTime(d){
-  if(S.clock==='24') return pad(d.getHours())+':'+pad(d.getMinutes());
-  var h=d.getHours()%12||12; return h+':'+pad(d.getMinutes())+' '+(d.getHours()<12?'AM':'PM');
+/* {{date}}, {{time}}, {{title}}, {{words}}, {{text}}; {{date:dddd, MMMM D}} or {{time:HH:mm}} use their own format */
+function fill(pattern,v){
+  return String(pattern||'').replace(/\{\{\s*(date|time|title|words|text)(?::([^}]*))?\s*\}\}/g,function(_,k,f){
+    if(f&&(k==='date'||k==='time')) return formatDate(v.now||new Date(),f.trim());
+    return v[k];
+  });
 }
-function fill(pattern,v){ return String(pattern||'').replace(/\{\{\s*(date|time|title|words|text)\s*\}\}/g,function(_,k){ return v[k]; }); }
 
 /* ---------- the clip handoff, adapted from Obsidian Web Clipper (MIT) ---------- */
 /* src/utils/string-utils.ts: sanitizeFileName */
@@ -767,6 +801,33 @@ function editDest(id){
     var f=box.querySelector('input[data-k=label]'); if(f) f.focus({preventScroll:true});
   }
 }
+var formatsOpen=false;
+function formatsBox(){
+  var box=document.createElement('div'); box.className='dest fmts'+(formatsOpen?' open':'');
+  var now=new Date();
+  function row(key,label,dflt,presets){
+    var cur=S[key]||'';
+    return '<div class="field"><label>'+label+'</label><input data-f="'+key+'" class="mono" value="'+esc(cur)+'" placeholder="'+esc(dflt())+'" spellcheck="false" autocomplete="off">'+
+      '<span class="hint" data-prev="'+key+'"></span><div class="fpre">'+presets.map(function(f){ return '<button data-k="'+key+'" data-v="'+esc(f)+'"><span class="mono">'+esc(f)+'</span><span>'+esc(formatDate(now,f))+'</span></button>'; }).join('')+'</div></div>';
+  }
+  box.innerHTML='<button class="dh">'+CHEV_R+'<span class="dname" style="font-weight:600;color:var(--muted)">Date and time formats</span><span class="dwhere">For the particular</span></button>'+
+    '<div class="db"><p class="hint">Uses Moment.js-style tokens, the same ones Obsidian’s date settings use. Leave a box empty for the default. A format can also go right in a field, like <span class="mono">{{date:dddd, MMMM D}}</span>. Note names use <span class="mono">{{date}}</span> too, and a <span class="mono">created</span> property wants <span class="mono">{{date:YYYY-MM-DD}}</span>.</p>'+
+    row('dateFmt','{{date}}',function(){ return 'YYYY-MM-DD'; },['YYYY-MM-DD','dddd, MMMM D, YYYY','MMM D, YYYY','D MMMM YYYY','DD.MM.YYYY','MM/DD/YYYY'])+
+    row('timeFmt','{{time}}',function(){ return S.clock==='24'?'HH:mm':'h:mm A'; },['h:mm A','h:mm a','HH:mm','HH:mm:ss'])+
+    '<div class="row"><span class="grow"></span><button class="linkbtn" data-reset>Back to the defaults</button></div></div>';
+  function prev(key){
+    var el=box.querySelector('[data-prev="'+key+'"]'); var f=key==='dateFmt'?dateFmt():timeFmt();
+    el.textContent='Today: '+formatDate(new Date(),f);
+  }
+  function set(key,v){ S[key]=v.trim(); save(key,S[key]); prev(key); }
+  box.querySelector('.dh').addEventListener('click',function(){ formatsOpen=!formatsOpen; box.classList.toggle('open'); });
+  Array.prototype.forEach.call(box.querySelectorAll('input[data-f]'),function(inp){ inp.addEventListener('input',function(){ set(inp.dataset.f,inp.value); }); });
+  Array.prototype.forEach.call(box.querySelectorAll('.fpre button'),function(b){ b.addEventListener('click',function(){
+    var k=b.dataset.k; box.querySelector('input[data-f="'+k+'"]').value=b.dataset.v; set(k,b.dataset.v); }); });
+  box.querySelector('[data-reset]').addEventListener('click',function(){ formatsOpen=true; set('dateFmt',''); set('timeFmt',''); renderClipPane(); });
+  prev('dateFmt'); prev('timeFmt');
+  return box;
+}
 function renderClipPane(){
   var p=$('paneClip'); p.innerHTML='';
   var intro=document.createElement('p'); intro.className='hint';
@@ -824,7 +885,9 @@ function renderClipPane(){
   var ck=document.createElement('div'); ck.className='sec field';
   ck.innerHTML='<span class="lab">Time, for <span class="mono">{{time}}</span></span>';
   ck.appendChild(chips([['12','12-hour (6:47 PM)'],['24','24-hour (18:47)']],S.clock,function(v){ S.clock=v; save('clock',v); }));
+  if(S.timeFmt){ var cn=document.createElement('span'); cn.className='hint'; cn.textContent='A custom time format below is in use.'; ck.appendChild(cn); }
   p.appendChild(ck);
+  p.appendChild(formatsBox());
   var g=document.createElement('div'); g.className='sec'; g.style.cssText='display:flex;flex-direction:column;gap:10px';
   g.appendChild(sw('Clear the page after a clip','Undo stays in the message, and every clip is kept in Recent.',S.clear,function(v){ S.clear=v; save('clear',v); }));
   g.appendChild(sw('Open the note after a clip','Obsidian shows the clipped note. Off: it saves the note quietly.',!S.silent,function(v){ S.silent=!v; save('silent',!v); }));
@@ -928,7 +991,7 @@ function wireErase(){
     ed.value=''; updCount(); dirtySinceClip=false;
     S.dests=defaults(); S.main=S.dests[DEFAULT_PRIMARY].id; S.recent=[]; S.told=false; S.opened=false;
     S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
-    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.clock='12'; S.silent=false; S.clear=true; S.legacy=false;
+    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.clock='12'; S.dateFmt=''; S.timeFmt=''; S.silent=false; S.clear=true; S.legacy=false;
     applyLook(); renderClipBtn(); syncMinis(); closeCards();
     toast('Erased. Nothing from LYT Writer is left in this browser.','Undo',function(){ undoErase(snap); },8000);
   });
@@ -940,7 +1003,7 @@ var THEMES=['play','paper','dark'], FONTS=['recursive','atkinson','familjen'], B
 function settingsObj(){
   return {v:1, dests:S.dests.map(function(d){ return {label:d.label,vault:d.vault,behavior:d.behavior,folder:d.folder,name:d.name,props:d.props,content:d.content}; }),
     main:Math.max(0,S.dests.indexOf(mainDest())), theme:S.theme, font:S.font, size:S.size, measure:S.measure,
-    focus:S.focus, pulse:S.pulse, clock:S.clock, silent:S.silent, clear:S.clear, legacy:S.legacy};
+    focus:S.focus, pulse:S.pulse, clock:S.clock, dateFmt:S.dateFmt, timeFmt:S.timeFmt, silent:S.silent, clear:S.clear, legacy:S.legacy};
 }
 function b64u(bytes){ var s='',i; for(i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function unb64u(str){ str=str.replace(/-/g,'+').replace(/_/g,'/'); while(str.length%4) str+='='; var s=atob(str), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
@@ -967,9 +1030,9 @@ function cleanSettings(o){
   var mi=num(o.main,0,dests.length-1,0);
   return {dests:dests, main:dests[mi].id, theme:THEMES.indexOf(o.theme)>-1?o.theme:S.theme, font:FONTS.indexOf(o.font)>-1?o.font:S.font,
     size:num(o.size,15,28,S.size), measure:num(o.measure,480,960,S.measure),
-    focus:bool(o.focus,S.focus), pulse:bool(o.pulse,S.pulse), clock:(o.clock==='24'||o.clock==='12')?o.clock:S.clock, silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
+    focus:bool(o.focus,S.focus), pulse:bool(o.pulse,S.pulse), clock:(o.clock==='24'||o.clock==='12')?o.clock:S.clock, dateFmt:str(o.dateFmt,60), timeFmt:str(o.timeFmt,60), silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
 }
-var SET_KEYS=['dests','main','theme','font','size','measure','focus','pulse','clock','silent','clear','legacy'];
+var SET_KEYS=['dests','main','theme','font','size','measure','focus','pulse','clock','dateFmt','timeFmt','silent','clear','legacy'];
 function applySettings(n){ SET_KEYS.forEach(function(k){ S[k]=n[k]; save(k,n[k]); }); applyLook(); renderClipBtn(); syncMinis(); }
 function copySettingsLink(){
   encodeSettings(settingsObj()).then(function(code){
@@ -1098,7 +1161,7 @@ function toast(msg,act,fn,ms){
 }
 
 /* ---------- start ---------- */
-window.LYTW={S:S, build:build, urlFor:obsidianUrlFor, clip:clip, encode:function(){ return encodeSettings(settingsObj()); }};
+window.LYTW={formatDate:formatDate, fill:fill, S:S, build:build, urlFor:obsidianUrlFor, clip:clip, encode:function(){ return encodeSettings(settingsObj()); }};
 applyLook(); updCount(); renderClipBtn(); syncMinis(); checkSettingsLink();
 requestAnimationFrame(function(){ requestAnimationFrame(function(){ document.querySelector('.bonus').classList.add('ready'); }); });
 window.addEventListener('resize',applyLook);
