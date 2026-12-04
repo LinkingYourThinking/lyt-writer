@@ -380,6 +380,7 @@ var S={
   measure: load('measure',680),
   focus: load('focus',true),
   pulse: load('pulse',true),
+  clock: load('clock','12'),
   silent: load('silent',false),
   clear: load('clear',true),
   legacy: load('legacy',false),
@@ -446,11 +447,16 @@ function vars(text){
   var d=new Date(), first=(text.split('\n').find(function(l){ return l.trim(); })||'').replace(/^#+\s*/,'').trim();
   return {
     date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),
-    time:pad(d.getHours())+':'+pad(d.getMinutes()),
+    time:clockTime(d),
     title:first.slice(0,80),
     words:String(words(text)),
     text:text
   };
+}
+/* {{time}}: 12-hour by default (6:47 PM); 24-hour (18:47) is a choice in Settings, Clip */
+function clockTime(d){
+  if(S.clock==='24') return pad(d.getHours())+':'+pad(d.getMinutes());
+  var h=d.getHours()%12||12; return h+':'+pad(d.getMinutes())+' '+(d.getHours()<12?'AM':'PM');
 }
 function fill(pattern,v){ return String(pattern||'').replace(/\{\{\s*(date|time|title|words|text)\s*\}\}/g,function(_,k){ return v[k]; }); }
 
@@ -815,6 +821,10 @@ function renderClipPane(){
     S.dests.push(n); openDest[n.id]=true; persist(); renderAll();
   });
   p.appendChild(add);
+  var ck=document.createElement('div'); ck.className='sec field';
+  ck.innerHTML='<span class="lab">Time, for <span class="mono">{{time}}</span></span>';
+  ck.appendChild(chips([['12','12-hour (6:47 PM)'],['24','24-hour (18:47)']],S.clock,function(v){ S.clock=v; save('clock',v); }));
+  p.appendChild(ck);
   var g=document.createElement('div'); g.className='sec'; g.style.cssText='display:flex;flex-direction:column;gap:10px';
   g.appendChild(sw('Clear the page after a clip','Undo stays in the message, and every clip is kept in Recent.',S.clear,function(v){ S.clear=v; save('clear',v); }));
   g.appendChild(sw('Open the note after a clip','Obsidian shows the clipped note. Off: it saves the note quietly.',!S.silent,function(v){ S.silent=!v; save('silent',!v); }));
@@ -918,7 +928,7 @@ function wireErase(){
     ed.value=''; updCount(); dirtySinceClip=false;
     S.dests=defaults(); S.main=S.dests[DEFAULT_PRIMARY].id; S.recent=[]; S.told=false; S.opened=false;
     S.theme=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'play';
-    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.silent=false; S.clear=true; S.legacy=false;
+    S.font='recursive'; S.size=19; S.measure=680; S.focus=true; S.pulse=true; S.clock='12'; S.silent=false; S.clear=true; S.legacy=false;
     applyLook(); renderClipBtn(); syncMinis(); closeCards();
     toast('Erased. Nothing from LYT Writer is left in this browser.','Undo',function(){ undoErase(snap); },8000);
   });
@@ -930,7 +940,7 @@ var THEMES=['play','paper','dark'], FONTS=['recursive','atkinson','familjen'], B
 function settingsObj(){
   return {v:1, dests:S.dests.map(function(d){ return {label:d.label,vault:d.vault,behavior:d.behavior,folder:d.folder,name:d.name,props:d.props,content:d.content}; }),
     main:Math.max(0,S.dests.indexOf(mainDest())), theme:S.theme, font:S.font, size:S.size, measure:S.measure,
-    focus:S.focus, pulse:S.pulse, silent:S.silent, clear:S.clear, legacy:S.legacy};
+    focus:S.focus, pulse:S.pulse, clock:S.clock, silent:S.silent, clear:S.clear, legacy:S.legacy};
 }
 function b64u(bytes){ var s='',i; for(i=0;i<bytes.length;i++) s+=String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function unb64u(str){ str=str.replace(/-/g,'+').replace(/_/g,'/'); while(str.length%4) str+='='; var s=atob(str), a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
@@ -957,9 +967,9 @@ function cleanSettings(o){
   var mi=num(o.main,0,dests.length-1,0);
   return {dests:dests, main:dests[mi].id, theme:THEMES.indexOf(o.theme)>-1?o.theme:S.theme, font:FONTS.indexOf(o.font)>-1?o.font:S.font,
     size:num(o.size,15,28,S.size), measure:num(o.measure,480,960,S.measure),
-    focus:bool(o.focus,S.focus), pulse:bool(o.pulse,S.pulse), silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
+    focus:bool(o.focus,S.focus), pulse:bool(o.pulse,S.pulse), clock:(o.clock==='24'||o.clock==='12')?o.clock:S.clock, silent:bool(o.silent,S.silent), clear:bool(o.clear,S.clear), legacy:bool(o.legacy,S.legacy)};
 }
-var SET_KEYS=['dests','main','theme','font','size','measure','focus','pulse','silent','clear','legacy'];
+var SET_KEYS=['dests','main','theme','font','size','measure','focus','pulse','clock','silent','clear','legacy'];
 function applySettings(n){ SET_KEYS.forEach(function(k){ S[k]=n[k]; save(k,n[k]); }); applyLook(); renderClipBtn(); syncMinis(); }
 function copySettingsLink(){
   encodeSettings(settingsObj()).then(function(code){
