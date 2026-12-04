@@ -8,6 +8,13 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LYT Writer">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#2e313c" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LYT Writer">
 <meta property="og:title" content="LYT Writer">
@@ -67,7 +74,7 @@
 [data-font="familjen"]{ --font:'Familjen Grotesk', system-ui, sans-serif; }
 
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink)}
+html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;background:var(--bg);color:var(--ink)}
 body{font-family:var(--font);font-size:14px;line-height:1.4;display:flex;flex-direction:column}
 [data-font="recursive"] body{font-variation-settings:'CASL' 1}
 .num{font-variant-numeric:tabular-nums}
@@ -271,11 +278,15 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
 @media (max-width:520px){
   #clipBtn{max-width:calc(100vw - 250px)}
   .bonus{position:static;transform:none}
-  header{padding:10px 12px;gap:10px}
+  header{padding:10px 12px;gap:10px;--hpad:12px}
   .brand .bn{display:none}
   .count{display:none}
   #ed{padding:5vh 16px 40vh}
 }
+@media (hover:none) and (pointer:coarse){
+  .field input,.field select,.field textarea,#pasteLink{font-size:16px}
+}
+header{padding-left:max(var(--hpad,20px),env(safe-area-inset-left));padding-right:max(var(--hpad,20px),env(safe-area-inset-right))}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
 </style>
 </head>
@@ -330,6 +341,10 @@ kbd{font-family:inherit;font-size:11.5px;border:1px solid var(--line);border-bot
 
 /* ---------- storage (this browser only) ---------- */
 var K='lytw.';
+/* phones and tablets: no mouse, an on-screen keyboard, and Obsidian as another app */
+var TOUCH=window.matchMedia&&matchMedia('(hover: none) and (pointer: coarse)').matches;
+var UA=navigator.userAgent, IOS=/iP(hone|ad|od)/.test(UA)||(/Macintosh/.test(UA)&&navigator.maxTouchPoints>1), ANDROID=/android/i.test(UA);
+var MOBILE=IOS||ANDROID;
 function load(k,d){ try{ var v=localStorage.getItem(K+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
 function save(k,v){ try{ localStorage.setItem(K+k,JSON.stringify(v)); }catch(e){} }
 
@@ -415,7 +430,7 @@ ed.addEventListener('input',function(e){
   updCount(); dirtySinceClip=true;
   if(e.inputType&&e.inputType.indexOf('insertFromPaste')===0) resetPulse(); else checkPulse();
   clearTimeout(saveT); saveT=setTimeout(function(){ save('draft',ed.value); save('dirty',true); },250);
-  if(S.focus){ document.body.classList.add('typing'); }
+  if(S.focus&&!TOUCH){ document.body.classList.add('typing'); }
 });
 document.addEventListener('mousemove',function(e){
   if(!document.body.classList.contains('typing')) return;
@@ -506,6 +521,7 @@ function tryClipboardWrite(fileContent,obsidianUrl){
   });
 }
 
+var MOBILE_LINK_MAX=30000;
 /* src/utils/obsidian-note-creator.ts: saveToObsidian */
 function obsidianUrlFor(noteName,path,vault,behavior){
   var obsidianUrl;
@@ -528,8 +544,11 @@ function saveToObsidian(fileContent,noteName,path,vault,behavior){
   var obsidianUrl=obsidianUrlFor(noteName,path,vault,behavior);
   /* Obsidian on Linux can't read the clipboard, so there the note rides in the link itself
      (the clipper's "legacy mode", decided for the person instead of a switch). */
-  if(S.legacy||(/linux/i.test(navigator.userAgent)&&!/android/i.test(navigator.userAgent))){
-    obsidianUrl+='&content='+encodeURIComponent(fileContent);
+  /* On phones the note rides in the link too: reading the clipboard from another app makes iOS
+     ask "Allow Paste" each time. Very long pages still go through the clipboard. */
+  var inLink=encodeURIComponent(fileContent);
+  if(S.legacy||(/linux/i.test(UA)&&!ANDROID)||(MOBILE&&inLink.length<=MOBILE_LINK_MAX)){
+    obsidianUrl+='&content='+inLink;
     openObsidianUrl(obsidianUrl);
     return Promise.resolve(obsidianUrl);
   }
@@ -1065,6 +1084,15 @@ window.LYTW={S:S, build:build, urlFor:obsidianUrlFor, clip:clip, encode:function
 applyLook(); updCount(); renderClipBtn(); syncMinis(); checkSettingsLink();
 requestAnimationFrame(function(){ requestAnimationFrame(function(){ document.querySelector('.bonus').classList.add('ready'); }); });
 window.addEventListener('resize',applyLook);
+/* on-screen keyboards: fit the page to the part of the screen above the keyboard, so the bar
+   and Clip stay in reach and the line you're typing never hides behind the keys */
+if(window.visualViewport&&TOUCH){
+  var fitView=function(){
+    document.body.style.height=Math.round(visualViewport.height)+'px';
+    if(visualViewport.offsetTop||window.scrollY) window.scrollTo(0,0);
+  };
+  visualViewport.addEventListener('resize',fitView); visualViewport.addEventListener('scroll',fitView); fitView();
+}
 ed.focus(); ed.setSelectionRange(ed.value.length,ed.value.length);
 })();
 </script>
