@@ -812,7 +812,7 @@ function formatsBox(){
   }
   box.innerHTML='<button class="dh">'+CHEV_R+'<span class="dname" style="font-weight:600;color:var(--muted)">Date and time formats</span><span class="dwhere">For the particular</span></button>'+
     '<div class="db"><p class="hint">Uses Moment.js-style tokens, the same ones Obsidian’s date settings use. Leave a box empty for the default. A format can also go right in a field, like <span class="mono">{{date:dddd, MMMM D}}</span>. Note names use <span class="mono">{{date}}</span> too, and a <span class="mono">created</span> property wants <span class="mono">{{date:YYYY-MM-DD}}</span>.</p>'+
-    row('dateFmt','{{date}}',function(){ return 'YYYY-MM-DD'; },['YYYY-MM-DD','dddd, MMMM D, YYYY','MMM D, YYYY','D MMMM YYYY','DD.MM.YYYY','MM/DD/YYYY'])+
+    row('dateFmt','{{date}}',function(){ return 'YYYY-MM-DD'; },['YYYY-MM-DD','dddd, MMMM D, YYYY','ddd MMM D, YYYY','MMM D, YYYY','D MMMM YYYY','DD.MM.YYYY','MM/DD/YYYY'])+
     row('timeFmt','{{time}}',function(){ return S.clock==='24'?'HH:mm':'h:mm A'; },['h:mm A','h:mm a','HH:mm','HH:mm:ss'])+
     '<div class="row"><span class="grow"></span><button class="linkbtn" data-reset>Back to the defaults</button></div></div>';
   function prev(key){
