@@ -124,6 +124,7 @@ main{flex:1;display:flex;justify-content:center;min-height:0}
 #ed ul ul li{list-style-type:circle}
 #ed ul ul ul li{list-style-type:square}
 #ed strong,#ed b{font-weight:700;color:var(--title)}
+#ed ::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
 #ed:focus-visible{outline:0}
 
 /* floating cards: top-right, 12px in, just under the header; one at a time */
@@ -544,9 +545,43 @@ function listShortcut(){
   host.innerHTML='<br>';
   var r=document.createRange(); r.setStart(host,0); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
   document.execCommand(/\d/.test(m[1])?'insertOrderedList':'insertUnorderedList');
+  normalize();
 }
 /* keep every line in its own block, and keep the browser's inline colors out (they'd fight the themes) */
+/* Browsers nest lists in odd places while you type (a list inside a line's div, a list straight
+   inside a list). iPhone selection gets lost in that, so keep the page flat: lines and lists side
+   by side, sub-lists inside their item. The caret is put back where it was. */
+function normalize(){
+  var odd=ed.querySelector(':scope > div > ul, :scope > div > ol, ul > ul, ul > ol, ol > ol, ol > ul, li > li');
+  if(!odd) return;
+  var sel=getSelection(), a=sel.rangeCount?[sel.anchorNode,sel.anchorOffset,sel.focusNode,sel.focusOffset]:null;
+  [].slice.call(ed.querySelectorAll('ul > ul, ul > ol, ol > ol, ol > ul')).forEach(function(l){
+    var prev=l.previousElementSibling;
+    if(prev&&prev.tagName==='LI') prev.appendChild(l);
+    else { var li=document.createElement('li'); l.parentNode.insertBefore(li,l); li.appendChild(l); }
+  });
+  /* an item inside an item becomes the next item, carrying anything after it */
+  var li; while((li=ed.querySelector('li > li'))){
+    var parent=li.parentElement, after=[];
+    for(var n=li.nextSibling;n;n=n.nextSibling) after.push(n);
+    parent.parentNode.insertBefore(li,parent.nextSibling);
+    after.forEach(function(n){ li.appendChild(n); });
+  }
+  [].slice.call(ed.children).forEach(function(div){
+    if(div.tagName!=='DIV'||!div.querySelector(':scope > ul, :scope > ol')) return;
+    var cur=null;
+    [].slice.call(div.childNodes).forEach(function(n){
+      if(n.nodeType===1&&(n.tagName==='UL'||n.tagName==='OL')){ ed.insertBefore(n,div); cur=null; return; }
+      if(!cur){ cur=document.createElement('div'); ed.insertBefore(cur,div); }
+      cur.appendChild(n);
+    });
+    div.remove();
+  });
+  [].forEach.call(ed.children,function(d){ if(d.tagName==='DIV'&&!d.childNodes.length) d.innerHTML='<br>'; });
+  if(a&&ed.contains(a[0])&&ed.contains(a[2])){ try{ sel.setBaseAndExtent(a[0],a[1],a[2],a[3]); }catch(e){} }
+}
 function tidy(){
+  normalize();
   var loose=[].filter.call(ed.childNodes,function(n){ return n.nodeType===3?n.nodeValue.length:(n.nodeType===1&&!BLOCKS[n.tagName]); });
   if(loose.length){
     var sel=getSelection(), r=sel.rangeCount?sel.getRangeAt(0):null, d=document.createElement('div');
@@ -569,7 +604,7 @@ ed.addEventListener('keydown',function(e){
     document.execCommand(nested?'outdent':(b.parentNode.tagName==='OL'?'insertOrderedList':'insertUnorderedList'));
     return;
   }
-  if(e.key==='Tab'&&b&&b.tagName==='LI'){ e.preventDefault(); document.execCommand(e.shiftKey?'outdent':'indent'); return; }
+  if(e.key==='Tab'&&b&&b.tagName==='LI'){ e.preventDefault(); document.execCommand(e.shiftKey?'outdent':'indent'); normalize(); return; }
   if((e.metaKey||e.ctrlKey)&&!e.altKey&&(e.key==='b'||e.key==='i')){ e.preventDefault(); document.execCommand(e.key==='b'?'bold':'italic'); return; }
   if(e.key==='Backspace'&&b&&b.tagName==='LI'){
     var sel=getSelection(), r=sel.rangeCount&&sel.getRangeAt(0);
