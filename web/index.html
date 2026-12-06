@@ -116,7 +116,9 @@ body.typing header:focus-within{opacity:1}
 main{flex:1;display:flex;justify-content:center;min-height:0}
 #ed{width:100%;max-width:calc(var(--measure) + 48px);height:100%;border:0;outline:0;background:transparent;color:var(--ink);
   font-size:var(--size);line-height:1.65;padding:7vh 24px 40vh;caret-color:var(--accent);overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;position:relative}
-#ed.empty::before{content:attr(data-placeholder);color:var(--muted);opacity:.6;position:absolute;pointer-events:none}
+/* the placeholder shows only while the page is truly empty, read from the page itself (no script
+   timing, so typing on a phone can't leave it behind) */
+#ed:empty::before,#ed:has(> br:only-child)::before,#ed:has(> div:only-child > br:only-child)::before{content:attr(data-placeholder);color:var(--muted);opacity:.6;position:absolute;pointer-events:none}
 #ed ul,#ed ol{margin:0;padding-left:1.4em;white-space:normal}
 #ed li{white-space:pre-wrap;padding-left:.15em}
 #ed ul li::marker{color:var(--muted)}
@@ -126,6 +128,8 @@ main{flex:1;display:flex;justify-content:center;min-height:0}
 #ed strong,#ed b{font-weight:700;color:var(--title)}
 #ed ::selection{background:color-mix(in srgb,var(--accent) 28%,transparent)}
 #ed:focus-visible{outline:0}
+textarea#ed{resize:none;display:block}
+textarea#ed::placeholder{color:var(--muted);opacity:.6}
 
 /* floating cards: top-right, 12px in, just under the header; one at a time */
 .card{position:fixed;top:calc(var(--hdr) + 6px);right:12px;z-index:60;width:min(440px,calc(100vw - 24px));max-height:calc(100vh - var(--hdr) - 18px);
@@ -412,6 +416,14 @@ function persist(){ save('dests',S.dests); save('main',S.main); }
 
 var $=function(id){ return document.getElementById(id); };
 var ed=$('ed'), root=document.documentElement;
+/* Phones get a plain text page: iPhone's press-and-hold selection is unreliable in rich editors
+   (it grabbed everything above or below a word). Lists still work there as Markdown that
+   continues itself. Computers get the rich page. */
+var RICH=!TOUCH;
+if(!RICH){
+  var ta=document.createElement('textarea'); ta.id='ed'; ta.spellcheck=true; ta.placeholder='Start writing.';
+  ta.setAttribute('aria-labelledby','edlab'); ed.replaceWith(ta); ed=ta;
+}
 function esc(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function destById(id){ for(var i=0;i<S.dests.length;i++) if(S.dests[i].id===id) return S.dests[i]; return S.dests[0]; }
 
@@ -515,13 +527,14 @@ function htmlToMD(){
   lines.forEach(function(l,i){ if(i&&l.trim()&&!LISTLINE.test(l)&&LISTLINE.test(lines[i-1])) out.push(''); out.push(l); });
   return out.join('\n').replace(/\s+$/,'');
 }
-function plainText(){ return ed.innerText||''; }
-function setEmptyClass(){ ed.classList.toggle('empty',!plainText().trim()&&!ed.querySelector('li')); }
-Object.defineProperty(ed,'value',{
+function plainText(){ return RICH?(ed.innerText||''):ed.value; }
+function setEmptyClass(){ if(!RICH) return; ed.classList.toggle('empty',!plainText().trim()&&!ed.querySelector('li')); }
+if(RICH) Object.defineProperty(ed,'value',{
   get:function(){ return htmlToMD(); },
   set:function(md){ ed.innerHTML=md?mdToHTML(md):'<div><br></div>'; setEmptyClass(); }
 });
 function caretToEnd(){
+  if(!RICH){ ed.setSelectionRange(ed.value.length,ed.value.length); return; }
   var last=ed.lastElementChild; while(last&&(last.tagName==='UL'||last.tagName==='OL'||last.tagName==='LI')&&last.lastElementChild&&last.lastElementChild.tagName!=='BR') last=last.lastElementChild;
   var r=document.createRange();
   if(!last){ r.selectNodeContents(ed); r.collapse(false); }
@@ -538,6 +551,7 @@ function blockAtCaret(){
 }
 /* "- " or "* " at the start of a line starts a bullet list; "1. " a numbered one */
 function listShortcut(){
+  if(!RICH) return;
   var sel=getSelection(); if(!sel.rangeCount||!sel.isCollapsed) return;
   var host=blockAtCaret(); if(!host||host===ed||host.tagName==='LI') return;
   var m=host.textContent.replace(/\u00a0/g,' ').match(/^([-*+]|1[.)]) $/);
@@ -581,6 +595,7 @@ function normalize(){
   if(a&&ed.contains(a[0])&&ed.contains(a[2])){ try{ sel.setBaseAndExtent(a[0],a[1],a[2],a[3]); }catch(e){} }
 }
 function tidy(){
+  if(!RICH) return;
   normalize();
   var loose=[].filter.call(ed.childNodes,function(n){ return n.nodeType===3?n.nodeValue.length:(n.nodeType===1&&!BLOCKS[n.tagName]); });
   if(loose.length){
@@ -595,7 +610,20 @@ function tidy(){
   });
   [].forEach.call(ed.querySelectorAll('font'),function(f){ while(f.firstChild) f.parentNode.insertBefore(f.firstChild,f); f.remove(); });
 }
+/* the plain page: Enter after a list item starts the next one ("- ", or the next number);
+   Enter on an empty item ends the list */
+function plainListEnter(e){
+  if(e.key!=='Enter'||e.shiftKey||e.isComposing||ed.selectionStart!==ed.selectionEnd) return;
+  var v=ed.value, pos=ed.selectionStart, ls=v.lastIndexOf('\n',pos-1)+1, line=v.slice(ls,pos);
+  var m=line.match(/^(\s*)(?:([-*+])|(\d+)([.)]))[ \t](.*)$/); if(!m) return;
+  e.preventDefault();
+  if(!m[5].trim()){ ed.setSelectionRange(ls,pos); if(!document.execCommand('delete')) ed.setRangeText('',ls,pos,'end'); }
+  else { var next='\n'+m[1]+(m[2]?m[2]:(+m[3]+1)+m[4])+' ';
+    if(!document.execCommand('insertText',false,next)) ed.setRangeText(next,pos,pos,'end'); }
+  ed.dispatchEvent(new Event('input',{bubbles:true}));
+}
 ed.addEventListener('keydown',function(e){
+  if(!RICH){ plainListEnter(e); return; }
   var b=blockAtCaret();
   /* Enter on an empty list item steps out: one level up, or back to a plain line */
   if(e.key==='Enter'&&!e.shiftKey&&b&&b.tagName==='LI'&&!b.textContent.replace(/\u00a0/g,'').trim()&&!b.querySelector('ul,ol')){
@@ -614,6 +642,7 @@ ed.addEventListener('keydown',function(e){
 });
 /* paste: plain text, read as Markdown, so pasted "- " lists arrive as lists */
 ed.addEventListener('paste',function(e){
+  if(!RICH){ setTimeout(function(){ resetPulse(); },0); return; }
   var cd=e.clipboardData; if(!cd) return;
   e.preventDefault();
   var t=cd.getData('text/plain'); if(!t) return;
@@ -803,7 +832,14 @@ function saveToObsidian(fileContent,noteName,path,vault,behavior){
 }
 /* ---------- end of the adapted handoff ---------- */
 
+/* Markdown needs a blank line after a list, or the next line joins the last item in Obsidian */
+function listGaps(md){
+  var L=String(md).split('\n'), out=[], isList=/^\s*([-*+]|\d+[.)])\s/;
+  L.forEach(function(l,i){ if(i&&l.trim()&&!isList.test(l)&&!/^\s/.test(l)&&isList.test(L[i-1])) out.push(''); out.push(l); });
+  return out.join('\n');
+}
 function build(dest,text){
+  text=listGaps(text);
   var v=vars(text);
   var body=fill(dest.content||'{{text}}',v);
   var file=body;
