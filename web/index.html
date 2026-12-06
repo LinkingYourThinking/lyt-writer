@@ -114,9 +114,16 @@ body.typing header:focus-within{opacity:1}
 
 /* the page */
 main{flex:1;display:flex;justify-content:center;min-height:0}
-#ed{width:100%;max-width:calc(var(--measure) + 48px);height:100%;border:0;outline:0;resize:none;background:transparent;color:var(--ink);
-  font-size:var(--size);line-height:1.65;padding:7vh 24px 40vh;caret-color:var(--accent)}
-#ed::placeholder{color:var(--muted);opacity:.6}
+#ed{width:100%;max-width:calc(var(--measure) + 48px);height:100%;border:0;outline:0;background:transparent;color:var(--ink);
+  font-size:var(--size);line-height:1.65;padding:7vh 24px 40vh;caret-color:var(--accent);overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;position:relative}
+#ed.empty::before{content:attr(data-placeholder);color:var(--muted);opacity:.6;position:absolute;pointer-events:none}
+#ed ul,#ed ol{margin:0;padding-left:1.4em;white-space:normal}
+#ed li{white-space:pre-wrap;padding-left:.15em}
+#ed ul li::marker{color:var(--muted)}
+#ed ol li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+#ed ul ul li{list-style-type:circle}
+#ed ul ul ul li{list-style-type:square}
+#ed strong,#ed b{font-weight:700;color:var(--title)}
 #ed:focus-visible{outline:0}
 
 /* floating cards: top-right, 12px in, just under the header; one at a time */
@@ -317,7 +324,7 @@ header{padding-left:max(var(--hpad,20px),env(safe-area-inset-left));padding-righ
   </div>
 </header>
 
-<main><label class="sr" for="ed">Your page</label><textarea id="ed" spellcheck="true" placeholder="Start writing."></textarea></main>
+<main><span class="sr" id="edlab">Your page</span><div id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="edlab" spellcheck="true" data-placeholder="Start writing."></div></main>
 
 <div id="destMenu" class="card" role="menu" aria-label="Clip to"></div>
 
@@ -416,25 +423,190 @@ function applyLook(){
   var h=$('hdr').getBoundingClientRect().height; if(h) root.style.setProperty('--hdr',Math.round(h)+'px');
 }
 
-/* ---------- the page ---------- */
+/* ---------- the page: a light rich-text editor that reads and writes Markdown ----------
+   What you see: paragraphs, bulleted and numbered lists (nested with Tab), bold and italic.
+   What's stored and clipped: plain Markdown, the same as before. ed.value reads and writes it. */
+var BLOCKS={DIV:1,P:1,UL:1,OL:1,LI:1,H1:1,H2:1,H3:1,BLOCKQUOTE:1,PRE:1};
+function escHTML(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function mdInline(t){
+  return escHTML(t)
+    .replace(/\*\*([^*\n]+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\*)/g,'$1<em>$2</em>')
+    .replace(/(^|[^_\w])_([^_\n]+?)_(?!\w)/g,'$1<em>$2</em>');
+}
+function mdToHTML(md){
+  var lines=String(md||'').replace(/\r\n?/g,'\n').split('\n'), out='', stack=[];
+  function closeTo(depth){ while(stack.length>depth){ out+='</li></'+stack.pop()+'>'; } }
+  lines.forEach(function(line,i){
+    /* the blank line Markdown needs after a list isn't shown (it's added back on the way out) */
+    if(!line.trim()&&stack.length&&lines[i+1]&&lines[i+1].trim()&&!/^[ \t]*([-*+]|\d+[.)])[ \t]/.test(lines[i+1])) return;
+    var m=line.match(/^([ \t]*)([-*+]|\d+[.)])[ \t]+(.*)$/);
+    if(m){
+      var depth=Math.floor(m[1].replace(/\t/g,'    ').length/2)+1, tag=/\d/.test(m[2])?'ol':'ul';
+      if(depth>stack.length+1) depth=stack.length+1;
+      if(depth===stack.length&&stack[depth-1]!==tag){ closeTo(depth-1); }
+      if(depth<=stack.length){ closeTo(depth); out+='</li><li>'; }
+      while(stack.length<depth){ stack.push(tag); out+='<'+tag+'><li>'; }
+      out+=mdInline(m[3])||'<br>';
+      return;
+    }
+    closeTo(0);
+    out+='<div>'+(line?mdInline(line):'<br>')+'</div>';
+  });
+  closeTo(0);
+  return out;
+}
+function inlineMD(node){
+  var s='';
+  node.childNodes.forEach(function(n){
+    if(n.nodeType===3){ s+=n.nodeValue.replace(/ /g,' '); return; }
+    if(n.nodeType!==1) return;
+    var t=n.tagName;
+    if(t==='BR'){ s+='\n'; return; }
+    if(t==='UL'||t==='OL') return;
+    var inner=inlineMD(n);
+    var bold=t==='B'||t==='STRONG'||(n.style&&+n.style.fontWeight>=600), ital=t==='I'||t==='EM'||(n.style&&n.style.fontStyle==='italic');
+    if(t==='A'&&n.getAttribute('href')) inner='['+inner+']('+n.getAttribute('href')+')';
+    if(inner.trim()){
+      var lead=inner.match(/^\s*/)[0], trail=inner.match(/\s*$/)[0], core=inner.trim();
+      if(ital) core='*'+core+'*';
+      if(bold) core='**'+core+'**';
+      inner=lead+core+trail;
+    }
+    s+=inner;
+  });
+  return s;
+}
+function listMD(list,depth,lines){
+  var n=0;
+  list.childNodes.forEach(function(li){
+    if(li.nodeType!==1) return;
+    if(li.tagName==='UL'||li.tagName==='OL'){ listMD(li,depth+1,lines); return; }
+    n++;
+    var mark=list.tagName==='OL'?n+'.':'-';
+    var text=inlineMD(li).replace(/\n+$/,'').replace(/\n/g,' ');
+    lines.push('  '.repeat(depth)+mark+' '+text);
+    li.childNodes.forEach(function(c){ if(c.nodeType===1&&(c.tagName==='UL'||c.tagName==='OL')) listMD(c,depth+1,lines); });
+  });
+}
+function blocksMD(root,lines){
+  var run=null;
+  function flush(){ if(run!==null){ lines.push.apply(lines,run.replace(/\n$/,'').split('\n')); run=null; } }
+  root.childNodes.forEach(function(n){
+    if(n.nodeType===1&&BLOCKS[n.tagName]){
+      flush();
+      if(n.tagName==='UL'||n.tagName==='OL'){ listMD(n,0,lines); return; }
+      var hasBlock=[].some.call(n.childNodes,function(c){ return c.nodeType===1&&BLOCKS[c.tagName]; });
+      if(hasBlock){ blocksMD(n,lines); return; }
+      var t=inlineMD(n);
+      if(t==='\n'||t==='') lines.push(''); else lines.push.apply(lines,t.replace(/\n$/,'').split('\n'));
+      return;
+    }
+    var w=document.createElement('span'); w.appendChild(n.cloneNode(true));
+    run=(run||'')+inlineMD(w);
+  });
+  flush();
+}
+var LISTLINE=/^\s*([-*+]|\d+[.)])\s/;
+/* Markdown needs a blank line after a list, or the next line joins the last item */
+function htmlToMD(){
+  var lines=[], out=[]; blocksMD(ed,lines);
+  lines.forEach(function(l,i){ if(i&&l.trim()&&!LISTLINE.test(l)&&LISTLINE.test(lines[i-1])) out.push(''); out.push(l); });
+  return out.join('\n').replace(/\s+$/,'');
+}
+function plainText(){ return ed.innerText||''; }
+function setEmptyClass(){ ed.classList.toggle('empty',!plainText().trim()&&!ed.querySelector('li')); }
+Object.defineProperty(ed,'value',{
+  get:function(){ return htmlToMD(); },
+  set:function(md){ ed.innerHTML=md?mdToHTML(md):'<div><br></div>'; setEmptyClass(); }
+});
+function caretToEnd(){
+  var last=ed.lastElementChild; while(last&&(last.tagName==='UL'||last.tagName==='OL'||last.tagName==='LI')&&last.lastElementChild&&last.lastElementChild.tagName!=='BR') last=last.lastElementChild;
+  var r=document.createRange();
+  if(!last){ r.selectNodeContents(ed); r.collapse(false); }
+  else if(!last.textContent){ r.setStart(last,0); r.collapse(true); }
+  else { r.selectNodeContents(last); r.collapse(false); }
+  var sel=getSelection(); sel.removeAllRanges(); sel.addRange(r);
+}
+try{ document.execCommand('defaultParagraphSeparator',false,'div'); document.execCommand('styleWithCSS',false,false); }catch(e){}
+function blockAtCaret(){
+  var sel=getSelection(); if(!sel.rangeCount) return null;
+  var n=sel.anchorNode; if(!n||!ed.contains(n)) return null;
+  while(n&&n!==ed&&!(n.nodeType===1&&BLOCKS[n.tagName])) n=n.parentNode;
+  return n;
+}
+/* "- " or "* " at the start of a line starts a bullet list; "1. " a numbered one */
+function listShortcut(){
+  var sel=getSelection(); if(!sel.rangeCount||!sel.isCollapsed) return;
+  var host=blockAtCaret(); if(!host||host===ed||host.tagName==='LI') return;
+  var m=host.textContent.replace(/\u00a0/g,' ').match(/^([-*+]|1[.)]) $/);
+  if(!m) return;
+  host.innerHTML='<br>';
+  var r=document.createRange(); r.setStart(host,0); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+  document.execCommand(/\d/.test(m[1])?'insertOrderedList':'insertUnorderedList');
+}
+/* keep every line in its own block, and keep the browser's inline colors out (they'd fight the themes) */
+function tidy(){
+  var loose=[].filter.call(ed.childNodes,function(n){ return n.nodeType===3?n.nodeValue.length:(n.nodeType===1&&!BLOCKS[n.tagName]); });
+  if(loose.length){
+    var sel=getSelection(), r=sel.rangeCount?sel.getRangeAt(0):null, d=document.createElement('div');
+    ed.insertBefore(d,loose[0]); loose.forEach(function(n){ d.appendChild(n); });
+    if(r){ try{ sel.removeAllRanges(); sel.addRange(r); }catch(e){} }
+  }
+  [].forEach.call(ed.querySelectorAll('[style]'),function(el){
+    var fw=el.style.fontWeight, fs=el.style.fontStyle; el.removeAttribute('style');
+    if(+fw>=600||fw==='bold') el.style.fontWeight='700';
+    if(fs==='italic') el.style.fontStyle='italic';
+  });
+  [].forEach.call(ed.querySelectorAll('font'),function(f){ while(f.firstChild) f.parentNode.insertBefore(f.firstChild,f); f.remove(); });
+}
+ed.addEventListener('keydown',function(e){
+  var b=blockAtCaret();
+  /* Enter on an empty list item steps out: one level up, or back to a plain line */
+  if(e.key==='Enter'&&!e.shiftKey&&b&&b.tagName==='LI'&&!b.textContent.replace(/\u00a0/g,'').trim()&&!b.querySelector('ul,ol')){
+    e.preventDefault();
+    var nested=b.parentNode.parentNode!==ed;
+    document.execCommand(nested?'outdent':(b.parentNode.tagName==='OL'?'insertOrderedList':'insertUnorderedList'));
+    return;
+  }
+  if(e.key==='Tab'&&b&&b.tagName==='LI'){ e.preventDefault(); document.execCommand(e.shiftKey?'outdent':'indent'); return; }
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&(e.key==='b'||e.key==='i')){ e.preventDefault(); document.execCommand(e.key==='b'?'bold':'italic'); return; }
+  if(e.key==='Backspace'&&b&&b.tagName==='LI'){
+    var sel=getSelection(), r=sel.rangeCount&&sel.getRangeAt(0);
+    if(r&&r.collapsed){ var pre=document.createRange(); pre.selectNodeContents(b); pre.setEnd(r.startContainer,r.startOffset);
+      if(!pre.toString().length){ e.preventDefault(); document.execCommand(b.parentNode.tagName==='OL'?'insertOrderedList':'insertUnorderedList'); } }
+  }
+});
+/* paste: plain text, read as Markdown, so pasted "- " lists arrive as lists */
+ed.addEventListener('paste',function(e){
+  var cd=e.clipboardData; if(!cd) return;
+  e.preventDefault();
+  var t=cd.getData('text/plain'); if(!t) return;
+  if(/\n/.test(t)||/^\s*([-*+]|\d+[.)])\s/.test(t)) document.execCommand('insertHTML',false,mdToHTML(t));
+  else document.execCommand('insertText',false,t);
+  setTimeout(function(){ resetPulse(); },0);
+});
 ed.value=load('draft','');
+
 var dirtySinceClip=load('dirty',false);
 function words(t){ var m=t.trim().match(/\S+/g); return m?m.length:0; }
-function updCount(){ if(typeof pulseBest==='number'&&ed.value.trim()==='') pulseBest=0; var n=words(ed.value); $('count').textContent=n.toLocaleString()+(n===1?' word':' words'); }
+function updCount(){ setEmptyClass(); var pt=plainText(); if(typeof pulseBest==='number'&&pt.trim()==='') pulseBest=0; var n=words(pt); $('count').textContent=n.toLocaleString()+(n===1?' word':' words'); }
 var saveT=null, typingT=null;
 /* Reward pulse (a book bonus to try): a soft glow each time the page passes another 25 words.
    Counts up from the most this page has reached, so deleting and retyping doesn't farm it. */
-var PULSE_EVERY=25, pulseBest=Math.floor(words(ed.value)/PULSE_EVERY);
+var PULSE_EVERY=25, pulseBest=Math.floor(words(plainText())/PULSE_EVERY);
 var pulseEl=document.createElement('div'); pulseEl.className='pulse'; pulseEl.setAttribute('aria-hidden','true'); document.body.appendChild(pulseEl);
 function rewardPulse(){
   pulseEl.classList.remove('go'); void pulseEl.offsetWidth; pulseEl.classList.add('go');
 }
 function checkPulse(){
-  var n=Math.floor(words(ed.value)/PULSE_EVERY);
+  var n=Math.floor(words(plainText())/PULSE_EVERY);
   if(n>pulseBest){ pulseBest=n; if(S.pulse) rewardPulse(); }
 }
-function resetPulse(){ pulseBest=Math.floor(words(ed.value)/PULSE_EVERY); }
+function resetPulse(){ pulseBest=Math.floor(words(plainText())/PULSE_EVERY); }
 ed.addEventListener('input',function(e){
+  tidy();
+  if(e.inputType==='insertText'&&e.data===' ') listShortcut();
   updCount(); dirtySinceClip=true;
   if(e.inputType&&e.inputType.indexOf('insertFromPaste')===0) resetPulse(); else checkPulse();
   clearTimeout(saveT); saveT=setTimeout(function(){ save('draft',ed.value); save('dirty',true); },250);
@@ -476,7 +648,7 @@ function formatDate(d,f){
 function dateFmt(){ return S.dateFmt||'YYYY-MM-DD'; }
 function timeFmt(){ return S.timeFmt||(S.clock==='24'?'HH:mm':'h:mm A'); }
 function vars(text){
-  var d=new Date(), first=(text.split('\n').find(function(l){ return l.trim(); })||'').replace(/^#+\s*/,'').trim();
+  var d=new Date(), first=(text.split('\n').find(function(l){ return l.trim(); })||'').replace(/^#+\s*/,'').replace(/^\s*([-*+]|\d+[.)])\s+/,'').replace(/\*+/g,'').trim();
   return {
     now:d,
     date:formatDate(d,dateFmt()),
@@ -955,7 +1127,7 @@ function renderAboutPane(){
     '<p>A blank page for freewriting. When you’re done, Clip sends it into your Obsidian vault, exactly where and how you set it up.</p>'+
     '<div class="sec field"><span class="eyebrow">Where your words live</span><p class="hint">Only in this browser, on this device, until you clip. Nothing is sent anywhere else. LYT Writer keeps your page, Recent and your settings here.</p><div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-left:-6px"><button class="danger" id="eraseWriting">Erase my writing (settings stay)</button><button class="danger" id="eraseAll">Erase everything (my writing and settings)</button></div></div>'+
     '<div class="sec field"><span class="eyebrow">How a clip works</span><p class="hint">Clip copies the note to your clipboard and asks Obsidian, through an <span class="mono">obsidian://</span> link, to make it. Obsidian has to be installed on this device. The first time, your browser asks to open Obsidian; tick “Always allow” and every clip after that is one click. Your clipboard then holds the clipped note.</p></div>'+
-    '<div class="sec field"><span class="eyebrow">Keys</span><p class="hint"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> + <kbd>Enter</kbd> clips to the Clip button’s destination. <kbd>Esc</kbd> closes a card.</p></div>'+
+    '<div class="sec field"><span class="eyebrow">Keys</span><p class="hint"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> + <kbd>Enter</kbd> clips to the Clip button’s destination. <kbd>Esc</kbd> closes a card.</p><p class="hint">Type <kbd>-</kbd> and a space to start a bulleted list, or <kbd>1.</kbd> and a space for a numbered one. <kbd>Tab</kbd> and <kbd>Shift</kbd> + <kbd>Tab</kbd> nest and un-nest; <kbd>Enter</kbd> on an empty item steps out. <kbd>⌘</kbd> + <kbd>B</kbd> bold, <kbd>⌘</kbd> + <kbd>I</kbd> italic. It all clips as Markdown.</p></div>'+
     '<div class="sec field"><span class="eyebrow">Credit</span><p class="hint">The clip handoff is adapted from <a href="https://github.com/obsidianmd/obsidian-clipper" target="_blank" rel="noopener">Obsidian Web Clipper</a>, © 2024 Obsidian, MIT License. LYT Writer is not made by or affiliated with Obsidian.</p></div>'+
     '<p class="quiet">From <a href="https://www.linkingyourthinking.com" target="_blank" rel="noopener">Linking Your Thinking</a>.</p>';
 }
@@ -1174,7 +1346,7 @@ if(window.visualViewport&&TOUCH){
   };
   visualViewport.addEventListener('resize',fitView); visualViewport.addEventListener('scroll',fitView); fitView();
 }
-ed.focus(); ed.setSelectionRange(ed.value.length,ed.value.length);
+ed.focus(); caretToEnd();
 })();
 </script>
 </body>
